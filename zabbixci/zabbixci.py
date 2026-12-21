@@ -328,7 +328,7 @@ class ZabbixCI:
         ):
             operational_branch_name = self._git.current_branch
 
-            rollback_branch_name = f"rollback/{self.settings.PULL_BRANCH}/{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            rollback_branch_name = f"rollback/{self.settings.PULL_BRANCH}/{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
 
             before_commit_revision = self._git.get_current_revision()
             self._git.switch_branch(rollback_branch_name)
