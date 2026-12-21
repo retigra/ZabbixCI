@@ -18,10 +18,11 @@ COPY pyproject.toml /app/
 COPY zabbixci /app/zabbixci
 COPY .git /app/.git
 
+# Install the project non-editable, the runtime stage only receives the .venv
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-dev --no-editable
 
 
 FROM python:3.13-slim
