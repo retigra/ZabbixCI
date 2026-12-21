@@ -3,7 +3,7 @@ from ssl import SSLContext
 
 import aiohttp
 from ruamel.yaml import YAML
-from zabbix_utils.aioapi import AsyncZabbixAPI
+from zabbix_utils import AsyncZabbixAPI  # type: ignore
 
 from zabbixci.assets import Template
 
