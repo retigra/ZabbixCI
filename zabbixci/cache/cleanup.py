@@ -142,10 +142,7 @@ class Cleanup:
                 if (
                     full
                     or cls.match_template_cleanup(root, name, settings)
-                    or cls.match_image_cleanup(root, name, settings)
-                    or cls.match_icon_map_cleanup(root, name, settings)
                     or cls.match_script_cleanup(root, name, settings)
-                    or cls.match_template_cleanup(root, name, settings)
                     or cls.match_image_cleanup(root, name, settings)
                     or cls.match_icon_map_cleanup(root, name, settings)
                     or cls.match_global_macro_cleanup(root, name, settings)
