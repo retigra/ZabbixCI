@@ -69,18 +69,9 @@ class GlobalMacro(Asset):
         ) as file:
             self._yaml_dump(file)
 
-    def minify(self):
-        return GlobalMacro(
-            name=self.name,
-            value=None,
-            description="",
-            type=self.type,
-            global_macro_id=self.global_macro_id,
-        )
-
     @property
     def export_dict(self):
-        data: dict = {"name": self.name}
+        data: dict = {"macro": self.name}
 
         # Secret values can't be read from Zabbix, so they are left out of the
         # export. A value can still be added in Git to set it on import.
@@ -97,45 +88,26 @@ class GlobalMacro(Asset):
         """
         Create a GlobalMacro object from a Zabbix API macro object.
         """
-        name = macro.get("macro")
-
-        if not name:
-            raise ValueError("Macro name is missing in Zabbix macro object")
-
-        macro_type = macro.get("type", 0)
-        if isinstance(macro_type, str) and macro_type.isdigit():
-            macro_type = int(macro_type)
-
-        value = None if macro_type == SECRET_TYPE else macro.get("value", "")
+        macro_type = int(macro["type"])
 
         return cls(
-            name=name,
-            value=value,
-            description=macro.get("description", "") or "",
-            type=int(macro_type),
-            global_macro_id=int(macro["globalmacroid"])
-            if macro.get("globalmacroid")
-            else None,
+            name=macro["macro"],
+            # Zabbix never returns the value of a secret macro
+            value=None if macro_type == SECRET_TYPE else macro["value"],
+            description=macro["description"],
+            type=macro_type,
+            global_macro_id=int(macro["globalmacroid"]),
         )
 
     @classmethod
     def open(cls, path: str):
         with Cache.open(path, "r") as file:
-            data = yaml.load(file) or {}
+            data = yaml.load(file)
 
         return cls(
-            name=data["name"],
+            name=data["macro"],
+            # Secret macros are exported without a value
             value=data.get("value"),
-            description=data.get("description", "") or "",
+            description=data["description"],
             type=int(data["type"]),
         )
-
-    @classmethod
-    def partial_open(cls, path: str):
-        """
-        Load only the identifying fields of a macro from disk.
-        """
-        macro = cls.open(path)
-        if not macro:
-            return None
-        return macro.minify()

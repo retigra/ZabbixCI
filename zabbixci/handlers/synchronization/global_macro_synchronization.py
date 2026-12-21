@@ -47,7 +47,7 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
                 continue
 
             macro_object.save(self.settings)
-            macro_objects.append(macro_object.minify())
+            macro_objects.append(macro_object)
 
         return macro_objects
 
@@ -146,13 +146,7 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
             if not self.read_validation(file):
                 continue
 
-            macro = GlobalMacro.partial_open(file)
-
-            if not macro:
-                logger.warning(
-                    "Could not open macro file slated for deletion: %s", file
-                )
-                continue
+            macro = GlobalMacro.open(file)
 
             if not self.object_validation(macro):
                 continue

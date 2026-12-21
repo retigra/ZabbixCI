@@ -122,9 +122,6 @@ class Cleanup:
 
         macro = GlobalMacro.open(file)
 
-        if not macro:
-            return False
-
         return macro_handler.object_validation(macro)
 
     @classmethod
