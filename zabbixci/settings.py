@@ -29,6 +29,7 @@ class ApplicationSettings:
     IMAGE_PREFIX_PATH: str
     ICON_MAP_PREFIX_PATH: str
     SCRIPT_PREFIX_PATH: str
+    GLOBAL_MACRO_PREFIX_PATH: str
     TEMPLATE_WHITELIST: str
     TEMPLATE_BLACKLIST: str
     CACHE_PATH: str
