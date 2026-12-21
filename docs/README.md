@@ -58,6 +58,80 @@ Use the methods `generate-backgrounds` or `generate-icons` with the option
 `--background-sizes` or `--icon-sizes` respectively to populate the 
 `backgrounds` and `icons` folders with the desired files to sync. 
 
+### Global macros
+
+ZabbixCI can synchronize Zabbix global macros. This is disabled by default,
+enable it with `sync_global_macros: true` or the `--sync-global-macros` flag.
+
+Global macros are stored in the folder set by `global_macro_prefix_path`, which
+is `global-macros` by default. Every macro is stored in its own yaml file, named
+after the macro. Macros with a context (`{$MACRO:"context"}`) can contain any
+character, so the context is replaced by a hash in the filename:
+
+```bash
+global-macros/
+├── SNMP_COMMUNITY.yaml           # {$SNMP_COMMUNITY}
+└── MY_MACRO-1a2b3c4d5e6f.yaml    # {$MY_MACRO:"context"}
+```
+
+Each file contains the macro name, value, description and type:
+
+```yaml
+macro: '{$SNMP_COMMUNITY}'
+value: public
+description: SNMP community used by all SNMP agents
+type: 0
+```
+
+Use `global_macro_whitelist` and `global_macro_blacklist` to limit which macros
+are synchronized. Names are matched including the braces, for example
+`{$SNMP_COMMUNITY}`. With `regex_matching` enabled, the `$` has to be escaped,
+escaping the braces as well is recommended: `\{\$SNMP_.*\}`.
+
+#### Secret macros
+
+Zabbix never returns the value of secret text macros (type `1`), so they are
+ignored by default. Enable `sync_secret_global_macros` to include them anyway,
+for example to keep track of which secrets need to be restored after a disaster
+recovery. With this option enabled:
+
+- Secret macros are exported without a `value`, only the name, description and
+  type are stored in Git.
+- On `pull`, existing secret macros keep their value in Zabbix. Secret macros
+  that are missing in Zabbix are created with an empty value, which has to be
+  set manually afterwards.
+- A `value` added to a secret macro file in Git is imported into Zabbix, but is
+  removed from Git again on the next `push`. Until then, every `pull` will
+  detect a change and set the value again.
+
+Vault secret macros (type `2`) only contain a reference to the vault path, so
+they are synchronized like regular macros.
+
+#### Examples
+
+Backup only the global macros from Zabbix to Git:
+
+```bash
+zabbixci push \
+  --sync-templates=false \
+  --sync-global-macros
+```
+
+Restore the global macros from Git to Zabbix, including secret macros:
+
+```bash
+zabbixci pull \
+  --sync-templates=false \
+  --sync-global-macros \
+  --sync-secret-global-macros
+```
+
+Check which global macros would be changed, without applying them:
+
+```bash
+zabbixci pull --sync-templates=false --sync-global-macros --dry-run
+```
+
 ### Managing assets
 
 The main methods available for ZabbixCI are: `pull`, `push`, and
