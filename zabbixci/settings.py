@@ -49,7 +49,8 @@ class ApplicationSettings:
     SYNC_TEMPLATES: bool
     SYNC_ICON_MAPS: bool
     SYNC_SCRIPTS: bool
-    SYNC_GLOBAL_MACROS: bool = False
+    SYNC_GLOBAL_MACROS: bool
+    SYNC_SECRET_GLOBAL_MACROS: bool
     IMAGE_WHITELIST: str
     IMAGE_BLACKLIST: str
     ICON_SIZES: str
@@ -59,8 +60,8 @@ class ApplicationSettings:
     ICON_MAP_BLACKLIST: str
     SCRIPT_WHITELIST: str
     SCRIPT_BLACKLIST: str
-    GLOBAL_MACRO_WHITELIST: str = ""
-    GLOBAL_MACRO_BLACKLIST: str = ""
+    GLOBAL_MACRO_WHITELIST: str
+    GLOBAL_MACRO_BLACKLIST: str
     SCRIPT_WITHOUT_USRGRP: bool
     SCRIPT_DEFAULT_USRGRP: str
     ZABBIX_KWARGS: dict
@@ -113,6 +114,7 @@ class ApplicationSettings:
         self.SYNC_ICON_MAPS = False
         self.SYNC_SCRIPTS = False
         self.SYNC_GLOBAL_MACROS = False
+        self.SYNC_SECRET_GLOBAL_MACROS = False
         self.IMAGE_WHITELIST = ""
         self.IMAGE_BLACKLIST = ""
         self.ICON_SIZES = "24,48,64,128"
@@ -157,16 +159,18 @@ class ApplicationSettings:
     def get_script_blacklist(self):
         return self.SCRIPT_BLACKLIST.split(",") if self.SCRIPT_BLACKLIST else []
 
-    @classmethod
-    def get_global_macro_whitelist(cls):
+    def get_global_macro_whitelist(self):
         return (
-            cls.GLOBAL_MACRO_WHITELIST.split(",") if cls.GLOBAL_MACRO_WHITELIST else []
+            self.GLOBAL_MACRO_WHITELIST.split(",")
+            if self.GLOBAL_MACRO_WHITELIST
+            else []
         )
 
-    @classmethod
-    def get_global_macro_blacklist(cls):
+    def get_global_macro_blacklist(self):
         return (
-            cls.GLOBAL_MACRO_BLACKLIST.split(",") if cls.GLOBAL_MACRO_BLACKLIST else []
+            self.GLOBAL_MACRO_BLACKLIST.split(",")
+            if self.GLOBAL_MACRO_BLACKLIST
+            else []
         )
 
     def get_icon_sizes(self):

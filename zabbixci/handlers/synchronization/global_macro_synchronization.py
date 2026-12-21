@@ -1,6 +1,6 @@
 import logging
 
-from zabbixci.assets.global_macro import HIDDEN_VALUE, SECRET_TYPE, GlobalMacro
+from zabbixci.assets.global_macro import GlobalMacro
 from zabbixci.handlers.validation.global_macro_validation import (
     GlobalMacroValidationHandler,
 )
@@ -63,7 +63,6 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
             return []
 
         macros: list[GlobalMacro] = []
-        skipped_secret_macros: list[str] = []
 
         for file in changed_files:
             if not self.read_validation(file):
@@ -74,40 +73,35 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
             if not self.object_validation(macro):
                 continue
 
-            if macro and (macro.type == SECRET_TYPE or macro.value == HIDDEN_VALUE):
-                skipped_secret_macros.append(macro.name)
-                logger.warning(
-                    "Skipping secret global macro %s to avoid overwriting its value",
-                    macro.name,
-                )
-                continue
-
-            if macro:
-                macros.append(macro)
-                logger.info("Detected change in global macro: %s", macro.name)
+            macros.append(macro)
+            logger.info("Detected change in global macro: %s", macro.name)
 
         def __import_macro(macro: GlobalMacro):
+            payload: dict = {
+                "description": macro.description,
+                "type": int(macro.type),
+            }
+
+            # A missing value means it is unknown (secret macros), leave it untouched
+            if macro.value is not None:
+                payload["value"] = macro.value
+
             existing = next((m for m in macro_objects if m.name == macro.name), None)
             if existing and existing.global_macro_id:
                 logger.info("Updating global macro: %s", macro.name)
                 return self._zabbix.update_global_macro(
-                    {
-                        "globalmacroid": str(existing.global_macro_id),
-                        "value": macro.value,
-                        "description": macro.description,
-                        "type": int(macro.type),
-                    }
+                    {"globalmacroid": str(existing.global_macro_id), **payload}
                 )
 
+            if macro.value is None:
+                logger.warning(
+                    "Creating global macro %s without a value, set it in Zabbix",
+                    macro.name,
+                )
+                payload["value"] = ""
+
             logger.info("Creating global macro: %s", macro.name)
-            return self._zabbix.create_global_macro(
-                {
-                    "macro": macro.name,
-                    "value": macro.value,
-                    "description": macro.description,
-                    "type": int(macro.type),
-                }
-            )
+            return self._zabbix.create_global_macro({"macro": macro.name, **payload})
 
         failed_macros: list[GlobalMacro] = []
 
@@ -131,12 +125,6 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
                     __import_macro(macro)
                 except Exception as e:  # pragma: no cover - defensive retry pattern
                     logger.error("Error importing global macro %s: %s", macro.name, e)
-
-        if skipped_secret_macros:
-            logger.info(
-                "Skipped %s secret global macro(s)",
-                len(skipped_secret_macros),
-            )
 
         return [m.name for m in macros]
 

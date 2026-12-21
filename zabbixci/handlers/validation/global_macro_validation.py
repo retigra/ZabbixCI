@@ -49,4 +49,8 @@ class GlobalMacroValidationHandler(Handler):
             logger.debug("Skipping macro %s in blacklist", macro.name)
             return False
 
+        if macro.is_secret and not self.settings.SYNC_SECRET_GLOBAL_MACROS:
+            logger.debug("Skipping secret macro %s", macro.name)
+            return False
+
         return True

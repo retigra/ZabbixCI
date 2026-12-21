@@ -286,6 +286,15 @@ def read_args(args: list[str] | None = None):
         explicit=True,
     )
     zabbixci_group.add_argument(
+        "--sync-secret-global-macros",
+        help="Include secret global macros, their values are never exported",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
         "--icon-sizes",
         help="Comma separated list of icon sizes to generate",
     )

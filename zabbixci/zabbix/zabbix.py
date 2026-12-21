@@ -376,27 +376,11 @@ class Zabbix:
         """
         Export global macros from Zabbix.
         """
-        params: dict = {"output": "extend"}
+        params: dict = {"output": "extend", "globalmacro": True}
         if search:
             params["filter"] = {"macro": search}
 
-        try:
-            return self.zapi.send_sync_request("globalmacro.get", params)["result"]
-        except Exception:
-            # Fallback for versions where globalmacro.* is not available
-            for extra in ({"globalmacro": True}, {"globalmacros": True}):
-                try:
-                    return self.zapi.send_sync_request(
-                        "usermacro.get",
-                        {
-                            **params,
-                            **extra,
-                        },
-                    )["result"]
-                except Exception:
-                    continue
-
-        return []
+        return self.zapi.send_sync_request("usermacro.get", params)["result"]
 
     def update_global_macro(self, macro: dict):
         return self.zapi.send_sync_request("usermacro.updateglobal", macro)["result"]

@@ -11,7 +11,7 @@ from zabbixci.settings import ApplicationSettings
 logger = logging.getLogger(__name__)
 yaml = YAML()
 
-HIDDEN_VALUE = "HIDDEN_VALUE"
+# Macro type of secret text macros, Zabbix never returns their value
 SECRET_TYPE = 1
 
 
@@ -26,14 +26,14 @@ def slugify(name: str) -> str:
 class GlobalMacro(Asset):
     global_macro_id: int | None = None
     name: str
-    value: str
+    value: str | None
     description: str
     type: int
 
     def __init__(
         self,
         name: str,
-        value: str,
+        value: str | None,
         description: str = "",
         type: int = 0,
         global_macro_id: int | None = None,
@@ -56,7 +56,7 @@ class GlobalMacro(Asset):
 
     @property
     def is_secret(self) -> bool:
-        return self.type == SECRET_TYPE or self.value == HIDDEN_VALUE
+        return self.type == SECRET_TYPE
 
     def save(self, settings: ApplicationSettings):
         cache_path = f"{settings.CACHE_PATH}/{settings.GLOBAL_MACRO_PREFIX_PATH}/"
@@ -72,7 +72,7 @@ class GlobalMacro(Asset):
     def minify(self):
         return GlobalMacro(
             name=self.name,
-            value="",
+            value=None,
             description="",
             type=self.type,
             global_macro_id=self.global_macro_id,
@@ -80,14 +80,17 @@ class GlobalMacro(Asset):
 
     @property
     def export_dict(self):
-        value = HIDDEN_VALUE if self.type == SECRET_TYPE else self.value
+        data: dict = {"name": self.name}
 
-        return {
-            "name": self.name,
-            "value": value,
-            "description": self.description,
-            "type": int(self.type),
-        }
+        # Secret values can't be read from Zabbix, so they are left out of the
+        # export. A value can still be added in Git to set it on import.
+        if self.value is not None:
+            data["value"] = self.value
+
+        data["description"] = self.description
+        data["type"] = int(self.type)
+
+        return data
 
     @classmethod
     def from_zabbix(cls, macro: dict):
@@ -103,9 +106,7 @@ class GlobalMacro(Asset):
         if isinstance(macro_type, str) and macro_type.isdigit():
             macro_type = int(macro_type)
 
-        value = macro.get("value", "")
-        if macro_type == SECRET_TYPE:
-            value = HIDDEN_VALUE
+        value = None if macro_type == SECRET_TYPE else macro.get("value", "")
 
         return cls(
             name=name,
@@ -124,8 +125,8 @@ class GlobalMacro(Asset):
 
         return cls(
             name=data["name"],
-            value=data["value"],
-            description=data["description"],
+            value=data.get("value"),
+            description=data.get("description", "") or "",
             type=int(data["type"]),
         )
 
