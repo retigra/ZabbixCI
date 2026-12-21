@@ -1,5 +1,5 @@
 import logging
-import re
+from hashlib import sha256
 from typing import TextIO
 
 from ruamel.yaml import YAML
@@ -15,12 +15,23 @@ yaml = YAML()
 SECRET_TYPE = 1
 
 
-def slugify(name: str) -> str:
+def macro_filename(name: str) -> str:
     """
-    Create a stable, filesystem-safe filename for a macro name.
+    Create a unique, filesystem-safe filename for a macro name.
+
+    Macro names only contain A-Z, 0-9, "_" and ".", so they are used as is. The
+    context ({$MACRO:context}) can hold any character, so it is always replaced
+    by a hash. The hash is separated by "-", which can't occur in a macro name.
+    For example {$FOO} becomes FOO.yaml and {$FOO:"bar"} becomes FOO-<hash>.yaml.
     """
-    clean = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_")
-    return f"{clean}.yaml"
+    inner = name.removeprefix("{$").removesuffix("}")
+    macro, separator, context = inner.partition(":")
+
+    if not separator:
+        return f"{macro}.yaml"
+
+    digest = sha256(context.encode()).hexdigest()[:12]
+    return f"{macro}-{digest}.yaml"
 
 
 class GlobalMacro(Asset):
@@ -52,7 +63,7 @@ class GlobalMacro(Asset):
 
     @property
     def filename(self) -> str:
-        return slugify(self.name)
+        return macro_filename(self.name)
 
     @property
     def is_secret(self) -> bool:
