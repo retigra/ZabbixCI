@@ -43,9 +43,6 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
         for macro in macros:
             macro_object = GlobalMacro.from_zabbix(macro)
 
-            if not macro_object:
-                continue
-
             if not self.object_validation(macro_object):
                 continue
 
@@ -103,7 +100,14 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
                 )
 
             logger.info("Creating global macro: %s", macro.name)
-            return self._zabbix.create_global_macro(macro.zabbix_create_dict)
+            return self._zabbix.create_global_macro(
+                {
+                    "macro": macro.name,
+                    "value": macro.value,
+                    "description": macro.description,
+                    "type": int(macro.type),
+                }
+            )
 
         failed_macros: list[GlobalMacro] = []
 

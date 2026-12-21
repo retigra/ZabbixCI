@@ -89,36 +89,15 @@ class GlobalMacro(Asset):
             "type": int(self.type),
         }
 
-    @property
-    def zabbix_update_dict(self):
-        if not self.global_macro_id:
-            raise ValueError("global_macro_id is required for update operations")
-
-        return {
-            "globalmacroid": str(self.global_macro_id),
-            "value": self.value,
-            "description": self.description,
-            "type": int(self.type),
-        }
-
-    @property
-    def zabbix_create_dict(self):
-        return {
-            "macro": self.name,
-            "value": self.value,
-            "description": self.description,
-            "type": int(self.type),
-        }
-
     @classmethod
     def from_zabbix(cls, macro: dict):
         """
         Create a GlobalMacro object from a Zabbix API macro object.
         """
-        name = macro.get("macro") or macro.get("name")
+        name = macro.get("macro")
+
         if not name:
-            logger.debug("Skipping macro without a name: %s", macro)
-            return None
+            raise ValueError("Macro name is missing in Zabbix macro object")
 
         macro_type = macro.get("type", 0)
         if isinstance(macro_type, str) and macro_type.isdigit():
@@ -143,20 +122,11 @@ class GlobalMacro(Asset):
         with Cache.open(path, "r") as file:
             data = yaml.load(file) or {}
 
-        name = data.get("name")
-        if not name:
-            logger.debug("Skipping macro without name in %s", path)
-            return None
-
-        macro_type = data.get("type", 0)
-        if isinstance(macro_type, str) and macro_type.isdigit():
-            macro_type = int(macro_type)
-
         return cls(
-            name=name,
-            value=data.get("value", "") or "",
-            description=data.get("description", "") or "",
-            type=int(macro_type),
+            name=data["name"],
+            value=data["value"],
+            description=data["description"],
+            type=int(data["type"]),
         )
 
     @classmethod
