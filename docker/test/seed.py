@@ -31,11 +31,11 @@ from zabbix_utils import ZabbixAPI
 
 from zabbixci import ZabbixCI
 from zabbixci.cache.cache import Cache
-from zabbixci.settings import Settings
+from zabbixci.settings import ApplicationSettings
 
 logger = logging.getLogger("seed")
 
-TOKEN_NAME = "zabbixci-tests"
+TOKEN_NAME = "zabbixci-tests"  # noqa: S105
 IMAGE_NAME = "retigra_(200)"
 ICON_MAP_NAME = "Cloud_Naming"
 
@@ -146,7 +146,7 @@ def create_fixtures(api: ZabbixAPI):
         logger.info("Created icon map %s", ICON_MAP_NAME)
 
 
-def create_remote(remote: str):
+def create_remote(remote: str, settings: ApplicationSettings):
     """
     Create an empty bare repository with an initial commit on main
     """
@@ -154,7 +154,7 @@ def create_remote(remote: str):
         shutil.rmtree(remote)
 
     repository = pygit2.init_repository(remote, bare=True, initial_head="main")
-    author = pygit2.Signature(Settings.GIT_AUTHOR_NAME, Settings.GIT_AUTHOR_EMAIL)
+    author = pygit2.Signature(settings.GIT_AUTHOR_NAME, settings.GIT_AUTHOR_EMAIL)
     tree = repository.TreeBuilder().write()
     repository.create_commit(
         "refs/heads/main", author, author, "Initial commit", tree, []
@@ -165,21 +165,23 @@ async def push_state(url: str, token: str, remote: str):
     """
     Push the complete Zabbix state to main using ZabbixCI itself
     """
-    Settings.ZABBIX_URL = url
-    Settings.ZABBIX_TOKEN = token
-    Settings.REMOTE = remote
-    Settings.CACHE_PATH = path.join(tempfile.gettempdir(), "zabbixci-seed")
-    Settings.SKIP_VERSION_CHECK = True
-    Settings.SYNC_TEMPLATES = True
-    Settings.SYNC_ICONS = True
-    Settings.SYNC_BACKGROUNDS = True
-    Settings.SYNC_ICON_MAPS = True
+    settings = ApplicationSettings()
+    settings.ZABBIX_URL = url
+    settings.ZABBIX_TOKEN = token
+    settings.REMOTE = remote
+    settings.CACHE_PATH = path.join(tempfile.gettempdir(), "zabbixci-seed")
+    settings.SKIP_VERSION_CHECK = True
+    settings.SYNC_TEMPLATES = True
+    settings.SYNC_ICONS = True
+    settings.SYNC_BACKGROUNDS = True
+    settings.SYNC_ICON_MAPS = True
+    settings.SYNC_SCRIPTS = True
 
     # The cache is cloned from the remote, it must not exist yet
-    shutil.rmtree(Settings.CACHE_PATH, ignore_errors=True)
-    Cache(Settings.CACHE_PATH)
+    shutil.rmtree(settings.CACHE_PATH, ignore_errors=True)
+    Cache(settings.CACHE_PATH)
 
-    zci = ZabbixCI()
+    zci = ZabbixCI(settings)
     zci.create_git()
     await zci.create_zabbix()
 
@@ -187,7 +189,7 @@ async def push_state(url: str, token: str, remote: str):
         await zci.push()
     finally:
         await zci._zabbix.zapi.logout()
-        shutil.rmtree(Settings.CACHE_PATH, ignore_errors=True)
+        shutil.rmtree(settings.CACHE_PATH, ignore_errors=True)
 
 
 def main():
@@ -215,7 +217,7 @@ def main():
     api.logout()
 
     remote = path.abspath(args.remote)
-    create_remote(remote)
+    create_remote(remote, ApplicationSettings())
     asyncio.run(push_state(args.zabbix_url, token, remote))
 
     repository = pygit2.Repository(remote)
