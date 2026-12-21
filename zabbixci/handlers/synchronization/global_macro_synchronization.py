@@ -41,12 +41,12 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
         macro_objects: list[GlobalMacro] = []
 
         for macro in macros:
-            macro_object = GlobalMacro.from_zabbix(macro)
+            macro_object = GlobalMacro.from_zabbix(macro, self.settings)
 
             if not self.object_validation(macro_object):
                 continue
 
-            macro_object.save(self.settings)
+            macro_object.save()
             macro_objects.append(macro_object)
 
         return macro_objects
@@ -68,7 +68,7 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
             if not self.read_validation(file):
                 continue
 
-            macro = GlobalMacro.open(file)
+            macro = GlobalMacro.open(file, self.settings)
 
             if not self.object_validation(macro):
                 continue
@@ -146,7 +146,7 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
             if not self.read_validation(file):
                 continue
 
-            macro = GlobalMacro.open(file)
+            macro = GlobalMacro.open(file, self.settings)
 
             if not self.object_validation(macro):
                 continue

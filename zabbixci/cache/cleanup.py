@@ -120,7 +120,7 @@ class Cleanup:
         if not macro_handler.read_validation(file):
             return False
 
-        macro = GlobalMacro.open(file)
+        macro = GlobalMacro.open(file, settings)
 
         return macro_handler.object_validation(macro)
 

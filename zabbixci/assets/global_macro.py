@@ -40,9 +40,11 @@ class GlobalMacro(Asset):
     value: str | None
     description: str
     type: int
+    settings: ApplicationSettings
 
     def __init__(
         self,
+        settings: ApplicationSettings,
         name: str,
         value: str | None,
         description: str = "",
@@ -54,6 +56,7 @@ class GlobalMacro(Asset):
         self.description = description
         self.type = int(type)
         self.global_macro_id = global_macro_id
+        self.settings = settings
 
     def __str__(self):
         return self.name
@@ -69,8 +72,10 @@ class GlobalMacro(Asset):
     def is_secret(self) -> bool:
         return self.type == SECRET_TYPE
 
-    def save(self, settings: ApplicationSettings):
-        cache_path = f"{settings.CACHE_PATH}/{settings.GLOBAL_MACRO_PREFIX_PATH}/"
+    def save(self):
+        cache_path = (
+            f"{self.settings.CACHE_PATH}/{self.settings.GLOBAL_MACRO_PREFIX_PATH}"
+        )
 
         Cache.makedirs(cache_path)
 
@@ -95,13 +100,14 @@ class GlobalMacro(Asset):
         return data
 
     @classmethod
-    def from_zabbix(cls, macro: dict):
+    def from_zabbix(cls, macro: dict, settings: ApplicationSettings):
         """
         Create a GlobalMacro object from a Zabbix API macro object.
         """
         macro_type = int(macro["type"])
 
         return cls(
+            settings=settings,
             name=macro["macro"],
             # Zabbix never returns the value of a secret macro
             value=None if macro_type == SECRET_TYPE else macro["value"],
@@ -111,11 +117,12 @@ class GlobalMacro(Asset):
         )
 
     @classmethod
-    def open(cls, path: str):
+    def open(cls, path: str, settings: ApplicationSettings):
         with Cache.open(path, "r") as file:
             data = yaml.load(file)
 
         return cls(
+            settings=settings,
             name=data["macro"],
             # Secret macros are exported without a value
             value=data.get("value"),
