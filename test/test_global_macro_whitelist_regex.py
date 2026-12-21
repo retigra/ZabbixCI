@@ -1,6 +1,6 @@
 import unittest
 
-from base_global_macro import TEST_MACRO, BaseGlobalMacro
+from test.base_global_macro import TEST_MACRO, BaseGlobalMacro
 
 
 class TestGlobalMacroWhitelistRegex(BaseGlobalMacro, unittest.IsolatedAsyncioTestCase):

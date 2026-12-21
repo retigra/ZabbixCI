@@ -53,7 +53,9 @@ zabbixci = "zabbixci.cli:parse_cli"
 [dependency-groups]
 dev = [
     "mypy>=1.18.2",
-    "ruff>=0.12.1",
+    "pytest>=9.0.3",
+    "ruff>=0.15.12",
+    "ty>=0.0.33",
     "types-regex>=2025.10.23.20251023",
 ]
 
@@ -67,6 +69,12 @@ exclude = ["zabbixci.tests*"]
 
 [tool.setuptools_scm]
 version_file = "zabbixci/_version.py"
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+markers = [
+    "integration: requires a Zabbix server and git remote, see docker/test/seed.py",
+]
 
 [tool.ruff.lint]
 ignore = [

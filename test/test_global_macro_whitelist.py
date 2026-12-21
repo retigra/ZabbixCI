@@ -1,6 +1,6 @@
 import unittest
 
-from base_global_macro import CONTEXT_MACRO, TEST_MACRO, BaseGlobalMacro
+from test.base_global_macro import CONTEXT_MACRO, TEST_MACRO, BaseGlobalMacro
 
 
 class TestGlobalMacroWhitelist(BaseGlobalMacro, unittest.IsolatedAsyncioTestCase):

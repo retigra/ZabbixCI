@@ -2,9 +2,9 @@ import asyncio
 import os
 from os import getenv
 
-from base_test import BaseTest
 from ruamel.yaml import YAML
 
+from test.base_test import BaseTest
 from zabbixci import ZabbixCI
 from zabbixci.assets.global_macro import SECRET_TYPE, macro_filename
 from zabbixci.cache.cleanup import Cleanup

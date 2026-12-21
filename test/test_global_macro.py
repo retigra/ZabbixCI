@@ -1,6 +1,6 @@
 import unittest
 
-from base_global_macro import SECRET_MACRO, BaseGlobalMacro
+from test.base_global_macro import SECRET_MACRO, BaseGlobalMacro
 
 
 class TestGlobalMacro(BaseGlobalMacro, unittest.IsolatedAsyncioTestCase):
