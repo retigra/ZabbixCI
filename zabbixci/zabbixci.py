@@ -105,11 +105,15 @@ class ZabbixCI:
         if not self.settings.REMOTE:
             raise ValueError("Remote repository not set")
 
+        self._git.ensure_no_merge_in_progress()
         self._git.fetch(self.settings.REMOTE)
 
         if not self._git.is_empty:
             # If the repository is empty, new branches can't be created. But it is
             # safe to push to the default branch
+
+            # A previously failed run can leave staged changes that block a checkout
+            self._git.discard_changes()
 
             # Switch to the pull branch, as we base our push branch on it
             self._git.switch_branch(self.settings.PULL_BRANCH)
@@ -266,11 +270,15 @@ class ZabbixCI:
         if not self.settings.REMOTE:
             raise ValueError("Remote repository not set")
 
+        self._git.ensure_no_merge_in_progress()
+        self._git.fetch(self.settings.REMOTE)
+
+        # A previously failed run can leave staged changes that block a checkout
+        self._git.discard_changes()
         self._git.switch_branch(self.settings.PULL_BRANCH)
 
-        # Pull the latest remote state, untracked changes are preserved
-        self._git.pull(self.settings.REMOTE)
-
+        # The remote is leading, so move to its state instead of merging it.
+        # Untracked changes are preserved
         self._git.reset(
             self._git.lookup_reference(
                 f"refs/remotes/origin/{self.settings.PULL_BRANCH}"
@@ -504,6 +512,7 @@ class ZabbixCI:
         if not self.settings.REMOTE:
             raise ValueError("Remote repository not set")
 
+        self._git.ensure_no_merge_in_progress()
         self._git.fetch(self.settings.REMOTE)
 
         self.logger.info("Generating icons from Zabbix")
