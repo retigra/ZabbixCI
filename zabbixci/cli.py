@@ -438,6 +438,7 @@ def read_args(args: list[str] | None = None):
     zabbixci_advanced_group.add_argument(
         "--batch-size",
         help="Batch size for Zabbix API export requests",
+        type=int,
     )
     zabbixci_advanced_group.add_argument(
         "--ignore-template-version",
