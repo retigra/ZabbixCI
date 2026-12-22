@@ -27,6 +27,10 @@ class ImagemagickHandler:
 
         image.format = format
 
+        # ImageMagick stores timestamps by default, which would make every generated
+        # image a change in git
+        image.options["png:exclude-chunks"] = "date,time"
+
         # Resize image
         image.resize(width=size, height=int(height * scale))
 
