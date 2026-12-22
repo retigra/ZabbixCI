@@ -5,9 +5,9 @@ from test.base_test import BaseTest
 from zabbixci import ZabbixCI
 from zabbixci.cache.cleanup import Cleanup
 
-DEV_ZABBIX_URL = getenv("ZABBIX_URL")
+DEV_ZABBIX_URL = getenv("ZABBIX_URL", "http://localhost:8080")
 DEV_ZABBIX_TOKEN = getenv("ZABBIX_TOKEN")
-DEV_GIT_REMOTE = getenv("REMOTE")
+DEV_GIT_REMOTE = getenv("REMOTE", "")
 CACHE_PATH = getenv("CACHE_PATH")
 
 

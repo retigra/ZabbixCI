@@ -1,12 +1,21 @@
 import logging
 import os
+import unittest
+from typing import TYPE_CHECKING
 
 from zabbixci.cache.cache import Cache
 from zabbixci.cache.cleanup import Cleanup
 from zabbixci.settings import ApplicationSettings
 
+if TYPE_CHECKING:
+    # The base classes are mixed into the test cases, inheriting from the test
+    # case at runtime would make unittest collect them as tests themselves
+    _TestCase = unittest.IsolatedAsyncioTestCase
+else:
+    _TestCase = object
 
-class BaseTest:
+
+class BaseTest(_TestCase):
     settings: ApplicationSettings
 
     def prep(self):

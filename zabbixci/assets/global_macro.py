@@ -44,6 +44,7 @@ class GlobalMacro(Asset):
 
     def __init__(
         self,
+        *,
         settings: ApplicationSettings,
         name: str,
         value: str | None,

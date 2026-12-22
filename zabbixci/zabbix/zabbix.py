@@ -3,7 +3,7 @@ from ssl import SSLContext
 
 import aiohttp
 from ruamel.yaml import YAML
-from zabbix_utils import AsyncZabbixAPI  # type: ignore
+from zabbix_utils.aioapi import AsyncZabbixAPI
 
 from zabbixci.assets import Template
 
@@ -40,6 +40,13 @@ class Zabbix:
             del kwargs["ssl_context"]
 
         self.zapi = AsyncZabbixAPI(*args, **kwargs, client_session=self._client_session)
+
+    def _delete(self, method: str, ids: list[int] | list[str]):
+        """
+        Call a delete method, these take an array of ids as params
+        """
+        # zabbix_utils only types params as a dict, but the Zabbix API accepts arrays
+        return self.zapi.send_sync_request(method, ids)["result"]  # ty: ignore[invalid-argument-type]
 
     def get_template_group(self, template_group_names: list[str]) -> list[dict]:
         names = template_group_names + [f"{name}/*" for name in template_group_names]
@@ -175,7 +182,7 @@ class Zabbix:
         ]
 
     def delete_templates(self, template_ids: list[int]):
-        return self.zapi.send_sync_request("template.delete", template_ids)["result"]
+        return self._delete("template.delete", template_ids)
 
     def get_images(self, search: list[str] | None = None):
         """
@@ -200,7 +207,7 @@ class Zabbix:
         return self.zapi.send_sync_request("image.update", image)["result"]
 
     def delete_images(self, image_ids: list[int]):
-        return self.zapi.send_sync_request("image.delete", image_ids)["result"]
+        return self._delete("image.delete", image_ids)
 
     def get_icon_maps(self, search: list[str] | None = None):
         """
@@ -227,7 +234,7 @@ class Zabbix:
         return self.zapi.send_sync_request("iconmap.create", icon_map)["result"]
 
     def delete_icon_maps(self, icon_map_ids: list[int]):
-        return self.zapi.send_sync_request("iconmap.delete", icon_map_ids)["result"]
+        return self._delete("iconmap.delete", icon_map_ids)
 
     def get_scripts(self, search: list[str] | None = None):
         """
@@ -343,7 +350,7 @@ class Zabbix:
         return self.zapi.send_sync_request("script.update", script)["result"]
 
     def delete_scripts(self, script_ids: list[str]):
-        return self.zapi.send_sync_request("script.delete", script_ids)["result"]
+        return self._delete("script.delete", script_ids)
 
     def get_user_group(self, group_name: str):
         """
@@ -389,9 +396,7 @@ class Zabbix:
         return self.zapi.send_sync_request("usermacro.createglobal", macro)["result"]
 
     def delete_global_macros(self, macro_ids: list[int]):
-        return self.zapi.send_sync_request("usermacro.deleteglobal", macro_ids)[
-            "result"
-        ]
+        return self._delete("usermacro.deleteglobal", macro_ids)
 
     def get_server_version(self):
         return self.zapi.send_sync_request("apiinfo.version", need_auth=False)["result"]

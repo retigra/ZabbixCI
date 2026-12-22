@@ -1,7 +1,7 @@
 import logging
 import os
 import ssl
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pygit2.enums import FileStatus, ResetMode
 from regex import search
@@ -196,7 +196,7 @@ class ZabbixCI:
                     and self._zabbix.api_version
                     >= ZabbixConstants.VENDOR_SUPPORTED_VERSION
                 ):
-                    new_version = datetime.now(timezone.utc).strftime("%Y.%m.%d %H:%M")
+                    new_version = datetime.now(UTC).strftime("%Y.%m.%d %H:%M")
                     template.set_version(new_version)
                     self.logger.debug("Setting version to: %s", new_version)
 

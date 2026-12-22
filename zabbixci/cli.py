@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable
 from sys import argv, exit, version_info
 
 import argcomplete
@@ -47,7 +47,7 @@ class CustomArgumentParser(argparse.ArgumentParser):
         super().__init__(*args, **kwargs)
         self.explicit_arguments = []
 
-    def parse_args(self, args: Sequence[str] | None = None, namespace=None):
+    def parse_args(self, args: Iterable[str] | None = None, namespace=None):
         """
         Default parse_args method, but with the ability to set explicit arguments to `true` when they are set without a value
         """

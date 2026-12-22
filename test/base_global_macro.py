@@ -1,6 +1,7 @@
 import asyncio
 import os
 from os import getenv
+from typing import Any
 
 from ruamel.yaml import YAML
 
@@ -9,9 +10,9 @@ from zabbixci import ZabbixCI
 from zabbixci.assets.global_macro import SECRET_TYPE, macro_filename
 from zabbixci.cache.cleanup import Cleanup
 
-DEV_ZABBIX_URL = getenv("ZABBIX_URL")
+DEV_ZABBIX_URL = getenv("ZABBIX_URL", "http://localhost:8080")
 DEV_ZABBIX_TOKEN = getenv("ZABBIX_TOKEN")
-DEV_GIT_REMOTE = getenv("REMOTE")
+DEV_GIT_REMOTE = getenv("REMOTE", "")
 CACHE_PATH = getenv("CACHE_PATH")
 
 TEST_MACRO = "{$ZCI_TEST_MACRO}"
@@ -20,7 +21,7 @@ SECRET_MACRO = "{$ZCI_TEST_SECRET}"  # noqa: S105
 
 # Global macros created in Zabbix before every test, so the tests don't depend
 # on the contents of the test branch
-FIXTURES = [
+FIXTURES: list[dict[str, Any]] = [
     {
         "macro": TEST_MACRO,
         "value": "test_value",

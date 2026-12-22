@@ -116,8 +116,10 @@ class ScriptHandler(ScriptValidationHandler):
 
                 old_script = next(
                     filter(
-                        lambda dt: dt.unique_name == script.unique_name
-                        and script.menu_path == dt.menu_path,
+                        lambda dt: (
+                            dt.unique_name == script.unique_name
+                            and script.menu_path == dt.menu_path
+                        ),
                         script_objects,
                     )
                 )

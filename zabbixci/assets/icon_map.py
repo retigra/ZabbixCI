@@ -29,6 +29,7 @@ class IconMapping:
 
     def __init__(
         self,
+        *,
         icon_mappingid: int,
         icon_mapid: int,
         iconid: int,
@@ -102,14 +103,14 @@ class IconMapping:
             )
 
         return cls(
-            icon_mapping["iconmappingid"],
-            icon_mapping["iconmapid"],
-            icon_mapping["iconid"],
-            icon_mapping["inventory_link"],
-            icon_mapping["expression"],
-            icon_mapping["sortorder"],
-            icon_map_name,
-            icon.name,
+            icon_mappingid=icon_mapping["iconmappingid"],
+            icon_mapid=icon_mapping["iconmapid"],
+            iconid=icon_mapping["iconid"],
+            inventory_link=icon_mapping["inventory_link"],
+            expression=icon_mapping["expression"],
+            sortorder=icon_mapping["sortorder"],
+            icon_map_name=icon_map_name,
+            icon_name=icon.name,
         )
 
 
@@ -123,6 +124,7 @@ class IconMap(Asset):
 
     def __init__(
         self,
+        *,
         icon_mapid: int,
         name: str,
         default_iconid: int,
@@ -203,12 +205,12 @@ class IconMap(Asset):
             )
 
         return cls(
-            icon_map["iconmapid"],
-            icon_map["name"],
-            icon_map["default_iconid"],
-            icon.name,
-            mappings,
-            settings,
+            icon_mapid=icon_map["iconmapid"],
+            name=icon_map["name"],
+            default_iconid=icon_map["default_iconid"],
+            default_icon_name=icon.name,
+            mappings=mappings,
+            settings=settings,
         )
 
     @classmethod
@@ -220,12 +222,12 @@ class IconMap(Asset):
             icon_map = yaml.load(file)
 
             return cls(
-                0,
-                icon_map["name"],
-                0,
-                icon_map["default_icon_name"],
-                [],
-                settings,
+                icon_mapid=0,
+                name=icon_map["name"],
+                default_iconid=0,
+                default_icon_name=icon_map["default_icon_name"],
+                mappings=[],
+                settings=settings,
             )
 
     @classmethod
@@ -257,21 +259,23 @@ class IconMap(Asset):
                     raise ValueError(f"Icon {mapping['icon_name']} not found in images")
 
                 return IconMapping(
-                    0,
-                    0,
-                    icon.image_id,
-                    mapping["inventory_link"],
-                    mapping["expression"],
-                    mapping["sortorder"],
-                    icon_map["name"],
-                    mapping["icon_name"],
+                    icon_mappingid=0,
+                    icon_mapid=0,
+                    iconid=icon.image_id,
+                    inventory_link=mapping["inventory_link"],
+                    expression=mapping["expression"],
+                    sortorder=mapping["sortorder"],
+                    icon_map_name=icon_map["name"],
+                    icon_name=mapping["icon_name"],
                 )
 
             return cls(
-                0,
-                icon_map["name"],
-                default_icon.image_id,
-                icon_map["default_icon_name"],
-                [icon_mapping(mapping, images) for mapping in icon_map["mappings"]],
-                settings,
+                icon_mapid=0,
+                name=icon_map["name"],
+                default_iconid=default_icon.image_id,
+                default_icon_name=icon_map["default_icon_name"],
+                mappings=[
+                    icon_mapping(mapping, images) for mapping in icon_map["mappings"]
+                ],
+                settings=settings,
             )
