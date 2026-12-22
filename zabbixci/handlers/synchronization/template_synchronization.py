@@ -256,7 +256,7 @@ class TemplateHandler(TemplateValidationHandler):
         if self.settings.SYNC_TEMPLATES is False:
             return []
 
-        deletion_queue: list[str] = []
+        deletion_queue: list[Template] = []
 
         # Check if deleted files are templates and if they are imported, if not add to deletion queue
         for file in deleted_files:
@@ -279,22 +279,94 @@ class TemplateHandler(TemplateValidationHandler):
                 )
                 continue
 
-            deletion_queue.append(template.name)
+            deletion_queue.append(template)
             logger.info("Added %s to deletion queue", template.name)
 
         # Delete templates in deletion queue
+        deleted_template_names: list[str] = []
+
         if deletion_queue:
-            template_ids = [
-                # Get template IDs from Zabbix
-                t["templateid"]
-                for t in list(
-                    filter(lambda dt: dt["host"] in deletion_queue, template_objects)
-                )
-            ]
+            template_ids = []
+            objects_by_uuid = {obj["uuid"]: obj for obj in template_objects}
+
+            for t in deletion_queue:
+                t_obj = objects_by_uuid.get(t.uuid)
+
+                if not t_obj:
+                    logger.warning(
+                        "Template %s was not found in Zabbix, deletion skipped",
+                        t.name,
+                    )
+                    continue
+
+                if not self.settings.LINKED_TEMPLATE_DELETION:
+                    host_count, unmanaged = self.template_usage(objects_by_uuid, t.uuid)
+
+                    if unmanaged:
+                        logger.warning(
+                            "Template %s is used by templates outside the ZabbixCI scope (%s), "
+                            "host usage cannot be verified and LINKED_TEMPLATE_DELETION is disabled, deletion skipped",
+                            t.name,
+                            ", ".join(unmanaged),
+                        )
+                        continue
+
+                    if host_count > 0:
+                        logger.warning(
+                            "Template %s is used by %d hosts, directly or through linked templates, "
+                            "and LINKED_TEMPLATE_DELETION is disabled, deletion skipped",
+                            t.name,
+                            host_count,
+                        )
+                        continue
+
+                template_ids.append(t_obj["templateid"])
+                deleted_template_names.append(t.name)
 
             logger.info("Deleting %d templates from Zabbix", len(template_ids))
 
             if template_ids and not self.settings.DRY_RUN:
                 self._zabbix.delete_templates(template_ids)
 
-        return deletion_queue
+        return deleted_template_names
+
+    @staticmethod
+    def template_usage(
+        objects_by_uuid: dict[str, dict], template_uuid: str
+    ) -> tuple[int, list[str]]:
+        """
+        Walk the templates that use this template, directly or through other templates,
+        and count the hosts that use any of them.
+
+        Zabbix lists the templates that use a template in its `templates` property.
+        A template outside the ZabbixCI scope (root template group and whitelist)
+        is not part of `objects_by_uuid`, so its hosts and the templates that use it
+        cannot be checked. Those templates are returned as unmanaged.
+
+        :param objects_by_uuid: Template objects from Zabbix, keyed by UUID
+        :param template_uuid: UUID of the template to check
+        :return: Tuple of the total host count and the names of unmanaged templates
+        """
+        host_count = 0
+        unmanaged: list[str] = []
+        seen: set[str] = set()
+        queue = [template_uuid]
+
+        while queue:
+            uuid = queue.pop()
+
+            if uuid in seen:
+                continue
+
+            seen.add(uuid)
+            t_obj = objects_by_uuid[uuid]
+            host_count += int(t_obj.get("hosts", 0))
+
+            for user in t_obj.get("templates", []):
+                if user["uuid"] in objects_by_uuid:
+                    queue.append(user["uuid"])
+                elif user["uuid"] not in seen:
+                    seen.add(user["uuid"])
+                    unmanaged.append(user.get("host", user["uuid"]))
+
+        return host_count, unmanaged

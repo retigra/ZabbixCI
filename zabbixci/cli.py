@@ -329,6 +329,15 @@ def read_args(args: list[str] | None = None):
         nargs="?",
         explicit=True,
     )
+    zabbixci_group.add_argument(
+        "--linked-template-deletion",
+        help="Enable deletion of templates that have linked hosts",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
 
     zabbix_group = method_parser.add_argument_group("Zabbix")
 

@@ -71,6 +71,7 @@ class ApplicationSettings:
     CREATE_TEMPLATE_GROUPS: bool
     CREATE_ROLLBACK_BRANCH: bool
     PUSH_ROLLBACK_BRANCH: bool
+    LINKED_TEMPLATE_DELETION: bool
 
     def __init__(self) -> None:
         # defaults moved from class-level assignments
@@ -135,6 +136,7 @@ class ApplicationSettings:
         self.CREATE_TEMPLATE_GROUPS = True
         self.CREATE_ROLLBACK_BRANCH = True
         self.PUSH_ROLLBACK_BRANCH = False
+        self.LINKED_TEMPLATE_DELETION = False
 
     def get_template_whitelist(self):
         return self.TEMPLATE_WHITELIST.split(",") if self.TEMPLATE_WHITELIST else []

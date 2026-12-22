@@ -355,3 +355,14 @@ create_rollback_branch: true
 # Mandatory: no
 # Default: false
 push_rollback_branch: false
+
+### Option: linked_template_deletion
+# Allow deletion of templates that are still in use by one or more hosts.
+# A template is in use when it is linked to a host directly, or when it is linked to
+# another template that is (directly or indirectly) linked to a host.
+# Deleting a template that is in use unlinks it and clears all items, triggers, graphs
+# and discovery rules it provided from those hosts, including their history.
+# When disabled, such templates are skipped with a warning and left in Zabbix.
+# Mandatory: no
+# Default: false
+linked_template_deletion: false

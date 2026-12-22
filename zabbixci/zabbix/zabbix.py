@@ -81,16 +81,19 @@ class Zabbix:
         groups = self.get_template_group(template_group_names)
 
         template_group_ids = [group["groupid"] for group in groups]
+        template_query = {
+            "groupids": template_group_ids,
+            "selectTemplates": ["uuid", "host"],
+            "selectHosts": "count",
+        }
 
         if filter_list:
             return self.zapi.send_sync_request(
                 "template.get",
-                {"groupids": template_group_ids, "filter": {"host": filter_list}},
+                {**template_query, "filter": {"host": filter_list}},
             )["result"]
         else:
-            return self.zapi.send_sync_request(
-                "template.get", {"groupids": template_group_ids}
-            )["result"]
+            return self.zapi.send_sync_request("template.get", template_query)["result"]
 
     def set_template(self, template_id: int, changes: dict):
         return self.zapi.send_sync_request(
