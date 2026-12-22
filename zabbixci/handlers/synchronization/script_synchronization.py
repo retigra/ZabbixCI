@@ -28,13 +28,9 @@ class ScriptHandler(ScriptValidationHandler):
         if not self.settings.SYNC_SCRIPTS:
             return []
 
-        search = (
-            self.get_whitelist()
-            if not self._use_regex() and self.get_whitelist()
-            else None
-        )
-
-        scripts = self._zabbix.get_scripts(search)
+        # The whitelist can contain menu paths, which the Zabbix API can't filter on.
+        # Scripts are filtered by object_validation instead
+        scripts = self._zabbix.get_scripts()
 
         logger.info("Found %s script(s) in Zabbix", len(scripts))
 
