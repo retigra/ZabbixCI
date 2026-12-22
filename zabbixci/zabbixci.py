@@ -14,6 +14,7 @@ from zabbixci.handlers.synchronization.global_macro_synchronization import (
     GlobalMacroHandler,
 )
 from zabbixci.handlers.synchronization.icon_map_synchronization import IconMapHandler
+from zabbixci.handlers.synchronization.image_generation import ImageGenerationHandler
 from zabbixci.handlers.synchronization.image_synchronization import ImageHandler
 from zabbixci.handlers.synchronization.script_synchronization import ScriptHandler
 from zabbixci.handlers.synchronization.template_synchronization import TemplateHandler
@@ -494,11 +495,12 @@ class ZabbixCI:
 
     def generate_images(self, image_type: str) -> bool:
         """
-        Generate icons/backgrounds from Zabbix and save them to the cache
+        Generate icons/backgrounds from the source files in git and push them to the
+        git remote. Does not require a Zabbix connection.
         """
-        if not self._git or not self._zabbix:
+        if not hasattr(self, "_git"):
             raise ValueError(
-                "ZabbixCI has not been initialized, call create_zabbix() and create_git() first"
+                "ZabbixCI has not been initialized, call create_git() first"
             )
 
         if not self.settings.REMOTE:
@@ -506,18 +508,16 @@ class ZabbixCI:
 
         self._git.fetch(self.settings.REMOTE)
 
-        self.logger.info("Generating icons from Zabbix")
-
-        image_handler = ImageHandler(self._zabbix, self.settings)
-
-        if image_type == "background":
-            image_handler.generate_backgrounds()
-        elif image_type == "icon":
-            image_handler.generate_icons()
-
+        # Switch branches before generating, existing images on the push branch would
+        # otherwise conflict with the generated files
         if not self._git.is_empty:
             # If the repository is empty, new branches can't be created. But it is
             # safe to push to the default branch
+
+            # Switch to the pull branch, as we base our push branch on it
+            self._git.switch_branch(self.settings.PULL_BRANCH)
+
+            # Switch or create the push branch
             self._git.switch_branch(self.settings.PUSH_BRANCH)
 
             # Pull the latest remote state
@@ -528,12 +528,16 @@ class ZabbixCI:
                     "Remote branch does not exist, using state from branch: %s",
                     self.settings.PULL_BRANCH,
                 )
-                # Remote branch does not exist, we pull the default branch and create a new branch
-                self._git.switch_branch(self.settings.PULL_BRANCH)
-                self._git.pull(self.settings.REMOTE)
+                self._git.pull(self.settings.REMOTE, branch=self.settings.PULL_BRANCH)
 
-                # Create a new branch
-                self._git.switch_branch(self.settings.PUSH_BRANCH)
+        self.logger.info("Generating %ss from source files", image_type)
+
+        image_handler = ImageGenerationHandler(self.settings)
+
+        if image_type == "background":
+            image_handler.generate_backgrounds()
+        elif image_type == "icon":
+            image_handler.generate_icons()
 
         # Check if there are any changes to commit
         if not self._git.has_changes and not self._git.ahead_of_remote:
@@ -545,10 +549,10 @@ class ZabbixCI:
 
         # Check if we have any changes to commit. Otherwise, we just push the current state
         if self._git.has_changes:
-            # Commit and push the changes
-            self._git.add_all()
-
             if not self.settings.DRY_RUN:
+                # Commit and push the changes
+                self._git.add_all()
+
                 # Generate commit message
                 self._git.commit(f"Generated {image_type}(s) from source files")
                 self.logger.info(
@@ -573,5 +577,8 @@ class ZabbixCI:
                 self.settings.REMOTE,
                 self.settings.PUSH_BRANCH,
             )
+
+            # Remove the generated files, the next run would commit them otherwise
+            self._git.clean()
 
         return change_amount > 0

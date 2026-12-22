@@ -564,7 +564,7 @@ async def run_zabbixci(zabbixci: ZabbixCI, action: str):
             except Exception:  # noqa: S110
                 pass
 
-            if zabbixci._zabbix:
+            if hasattr(zabbixci, "_zabbix"):
                 zapi_version = str(zabbixci._zabbix.zapi.version)
 
             print(f"ZabbixCI version {__version__}")  # noqa: T201
@@ -604,7 +604,8 @@ async def run_zabbixci(zabbixci: ZabbixCI, action: str):
         logger.exception("Unexpected error:")
         exit_code = 129
     finally:
-        if zabbixci._zabbix:
+        # Not set for actions without Zabbix, or when an earlier step failed
+        if hasattr(zabbixci, "_zabbix"):
             await zabbixci._zabbix.zapi.logout()
             await zabbixci._zabbix.zapi.client_session.close()
 
