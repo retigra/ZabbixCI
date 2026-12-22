@@ -299,19 +299,24 @@ class TemplateHandler(TemplateValidationHandler):
                     )
                     continue
 
-                if not self.settings.LINKED_TEMPLATE_DELETION:
-                    host_count, unmanaged = self.template_usage(objects_by_uuid, t.uuid)
+                check_hosts = not self.settings.LINKED_TEMPLATE_DELETION
+                check_scope = not self.settings.OUT_OF_SCOPE_LINKED_TEMPLATE_DELETION
 
-                    if unmanaged:
+                if check_hosts or check_scope:
+                    host_count, out_of_scope = self.template_usage(
+                        objects_by_uuid, t.uuid
+                    )
+
+                    if check_scope and out_of_scope:
                         logger.warning(
-                            "Template %s is used by templates outside the ZabbixCI scope (%s), "
-                            "host usage cannot be verified and LINKED_TEMPLATE_DELETION is disabled, deletion skipped",
+                            "Template %s is used by templates outside the ZabbixCI scope (%s) "
+                            "and OUT_OF_SCOPE_LINKED_TEMPLATE_DELETION is disabled, deletion skipped",
                             t.name,
-                            ", ".join(unmanaged),
+                            ", ".join(out_of_scope),
                         )
                         continue
 
-                    if host_count > 0:
+                    if check_hosts and host_count > 0:
                         logger.warning(
                             "Template %s is used by %d hosts, directly or through linked templates, "
                             "and LINKED_TEMPLATE_DELETION is disabled, deletion skipped",
@@ -341,14 +346,15 @@ class TemplateHandler(TemplateValidationHandler):
         Zabbix lists the templates that use a template in its `templates` property.
         A template outside the ZabbixCI scope (root template group and whitelist)
         is not part of `objects_by_uuid`, so its hosts and the templates that use it
-        cannot be checked. Those templates are returned as unmanaged.
+        cannot be checked. Those templates are returned as out of scope, and their
+        hosts are not part of the host count.
 
         :param objects_by_uuid: Template objects from Zabbix, keyed by UUID
         :param template_uuid: UUID of the template to check
-        :return: Tuple of the total host count and the names of unmanaged templates
+        :return: Tuple of the host count within scope and the names of out of scope templates
         """
         host_count = 0
-        unmanaged: list[str] = []
+        out_of_scope: list[str] = []
         seen: set[str] = set()
         queue = [template_uuid]
 
@@ -367,6 +373,6 @@ class TemplateHandler(TemplateValidationHandler):
                     queue.append(user["uuid"])
                 elif user["uuid"] not in seen:
                     seen.add(user["uuid"])
-                    unmanaged.append(user.get("host", user["uuid"]))
+                    out_of_scope.append(user.get("host", user["uuid"]))
 
-        return host_count, unmanaged
+        return host_count, out_of_scope

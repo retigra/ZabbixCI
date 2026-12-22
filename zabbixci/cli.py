@@ -458,6 +458,15 @@ def read_args(args: list[str] | None = None):
         explicit=True,
     )
     zabbixci_advanced_group.add_argument(
+        "--out-of-scope-linked-template-deletion",
+        help="Enable deletion of templates that are linked to templates outside the ZabbixCI scope",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_advanced_group.add_argument(
         "--skip-version-check",
         help="Skip version check for Zabbix API",
         const=True,

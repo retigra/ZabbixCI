@@ -53,6 +53,17 @@ template_whitelist: ""
 # Default: ""
 template_blacklist: ""
 
+### Option: linked_template_deletion
+# Allow deletion of templates that are still in use by one or more hosts.
+# A template is in use when it is linked to a host directly, or when it is linked to
+# another template that is (directly or indirectly) linked to a host.
+# Deleting a template that is in use unlinks it and clears all items, triggers, graphs
+# and discovery rules it provided from those hosts, including their history.
+# When disabled, such templates are skipped with a warning and left in Zabbix.
+# Mandatory: no
+# Default: false
+linked_template_deletion: false
+
 ### Option: cache_path
 # Local filesystem path
 # to use for caching the remote Git
@@ -356,13 +367,15 @@ create_rollback_branch: true
 # Default: false
 push_rollback_branch: false
 
-### Option: linked_template_deletion
-# Allow deletion of templates that are still in use by one or more hosts.
-# A template is in use when it is linked to a host directly, or when it is linked to
-# another template that is (directly or indirectly) linked to a host.
-# Deleting a template that is in use unlinks it and clears all items, triggers, graphs
-# and discovery rules it provided from those hosts, including their history.
-# When disabled, such templates are skipped with a warning and left in Zabbix.
+### Option: out_of_scope_linked_template_deletion
+# Allow deletion of templates that are linked to templates outside the ZabbixCI scope.
+# A template is outside the scope when it is not in the root_template_group,
+# or not on the template_whitelist. ZabbixCI cannot see such templates, so it cannot
+# check which hosts or other templates use them.
+# When disabled, a template that is linked to a template outside the scope, directly
+# or through other templates, is skipped with a warning and left in Zabbix.
+# When enabled, these templates are ignored: hosts using them are not counted
+# for linked_template_deletion.
 # Mandatory: no
 # Default: false
-linked_template_deletion: false
+out_of_scope_linked_template_deletion: false
