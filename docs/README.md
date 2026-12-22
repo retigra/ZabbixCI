@@ -156,6 +156,24 @@ By default, ZabbixCI outputs warnings and errors. To see more information, use
 the `-v` for a info level or `-vv` for a debug level. `-vvv` is also available
 which puts all underlying API calls and Python modules in debug mode.
 
+### Resolving conflicts in the cache
+
+When the cache contains commits that were never pushed, and the same lines were
+changed on the remote, `push` stops with a merge conflict. The conflict is left
+in the cache directory, where it can be resolved using normal git commands:
+
+```bash
+cd <cache path>
+git status        # Shows the conflicting files
+# Edit the conflicting files
+git add <files>
+git commit
+```
+
+Run `push` again afterwards. ZabbixCI will not continue while a merge is
+unfinished. Only use `zabbixci clearcache` if you want to discard the local
+changes.
+
 ### Managing foreign templates
 
 By foreign templates, we mean template exports that were not created by

@@ -1,11 +1,20 @@
 import logging
 import os
 
-from pygit2 import Commit, Diff, GitError, RemoteCallbacks, Signature, clone_repository
-from pygit2.enums import CheckoutStrategy, MergeAnalysis
+from pygit2 import (
+    Commit,
+    Diff,
+    GitError,
+    Oid,
+    RemoteCallbacks,
+    Signature,
+    clone_repository,
+)
+from pygit2.enums import CheckoutStrategy, MergeAnalysis, RepositoryState, ResetMode
 from pygit2.repository import Repository
 
 from zabbixci.cache.cache import Cache
+from zabbixci.exceptions import GitMergeConflictError
 from zabbixci.git.credentials import RemoteCallbacksSecured
 from zabbixci.settings import ApplicationSettings
 
@@ -167,6 +176,34 @@ class Git:
         """
         self._repository.reset(*args, **kwargs)
 
+    def ensure_no_merge_in_progress(self):
+        """
+        Raise when the cache holds an unfinished merge, so that we never overwrite
+        a conflict the user still has to resolve
+        """
+        if self._repository.state() == RepositoryState.NONE:
+            return
+
+        path = self._repository.workdir
+
+        raise GitMergeConflictError(
+            f"The cache has an unfinished merge in {path}. Inspect it with "
+            "`git status`, resolve any conflicts, then run `git add` and "
+            "`git commit` in that directory and try again. To discard all local "
+            "changes instead, run `zabbixci clearcache`"
+        )
+
+    def discard_changes(self):
+        """
+        Restore tracked files to HEAD and drop leftovers of an interrupted run,
+        untracked files are preserved
+        """
+        if self._repository.head_is_unborn:
+            return
+
+        self._repository.reset(self._repository.head.target, ResetMode.HARD)
+        self._repository.state_cleanup()
+
     def fetch(self, remote_url: str):
         """
         Fetch the changes from the remote repository
@@ -182,9 +219,10 @@ class Git:
     def lookup_reference(self, name: str):
         return self._repository.lookup_reference(name)
 
-    def commit(self, message: str):
+    def commit(self, message: str, merge_parents: list[Oid] | None = None):
         """
-        Commit current index to the repository
+        Commit current index to the repository, merge_parents are recorded as
+        additional parents next to HEAD
         """
         index = self._repository.index
         index.write()
@@ -198,7 +236,7 @@ class Git:
             message,
             tree,
             (
-                [self._repository.head.target]
+                [self._repository.head.target, *(merge_parents or [])]
                 if not self._repository.head_is_unborn
                 else []
             ),
@@ -244,13 +282,12 @@ class Git:
         remote.push(specs, callbacks=self._git_cb)
         self._mark_agent_active()
 
-    def merge_ff(self, treeish):
-        self.checkout_tree(treeish)
-
-        try:
-            self._repository.head.set_target(treeish)
-        except Exception as e:
-            logger.error("Failed to fast-forward: %s", e)
+    def merge_ff(self, oid: Oid):
+        """
+        Fast-forward the current branch to the given commit id
+        """
+        self.checkout_tree(self.get(oid))
+        self._repository.head.set_target(oid)
 
     def checkout_tree(self, treeish):
         """
@@ -283,6 +320,7 @@ class Git:
             remote = self._repository.remotes.create("origin", remote_url)
 
         remote.fetch(callbacks=self._git_cb)
+        self._mark_agent_active()
 
         remote_id = self.lookup_reference(f"refs/remotes/origin/{branch}").target
 
@@ -292,19 +330,25 @@ class Git:
             logger.debug("Already up to date")
             return
 
+        # A fast-forward is also flagged as NORMAL, so it must be handled first
         if merge_result & MergeAnalysis.FASTFORWARD:
-            self.merge_ff(self.get(remote_id))
+            self.merge_ff(remote_id)
+            return
 
         if merge_result & MergeAnalysis.NORMAL:
             self._repository.merge(remote_id)
 
             if self._repository.index.conflicts:
-                logger.error("Conflicts detected")
-                return
+                logger.error(
+                    "Changes on remote branch %s conflict with unpushed commits "
+                    "in the cache",
+                    branch,
+                )
+                # Leave the conflict in place, to be resolved using git
+                self.ensure_no_merge_in_progress()
 
-        self._repository.state_cleanup()
-        self.commit("Merge changes")
-        self._mark_agent_active()
+            self.commit("Merge changes", merge_parents=[remote_id])
+            self._repository.state_cleanup()
 
     @staticmethod
     def print_diff(diff, invert=False):
