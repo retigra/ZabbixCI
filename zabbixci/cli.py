@@ -329,6 +329,15 @@ def read_args(args: list[str] | None = None):
         nargs="?",
         explicit=True,
     )
+    zabbixci_group.add_argument(
+        "--linked-template-deletion",
+        help="Enable deletion of templates that have linked hosts",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
 
     zabbix_group = method_parser.add_argument_group("Zabbix")
 
@@ -443,6 +452,15 @@ def read_args(args: list[str] | None = None):
     zabbixci_advanced_group.add_argument(
         "--ignore-template-version",
         help="Ignore template versions on import, useful for initial import",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_advanced_group.add_argument(
+        "--out-of-scope-linked-template-deletion",
+        help="Enable deletion of templates that are linked to templates outside the ZabbixCI scope",
         const=True,
         default=None,
         type=str2bool,
