@@ -11,7 +11,11 @@ DEV_GIT_REMOTE = getenv("REMOTE", "")
 CACHE_PATH = getenv("CACHE_PATH")
 
 
-class BaseTemplates(BaseTest):
+class BaseTemplateSetup(BaseTest):
+    """
+    Connection to Zabbix and the git remote, with the seeded state restored before every test
+    """
+
     def setUp(self):
         self.prep()
 
@@ -59,6 +63,18 @@ class BaseTemplates(BaseTest):
         await self.zci.create_zabbix()
         await self.restore_state()
 
+    async def asyncTearDown(self):
+        await self.zci._zabbix.zapi.logout()
+
+        # Close custom session, if it exists
+        if self.zci._zabbix._client_session:
+            await self.zci._zabbix._client_session.close()
+
+        # Wait a couple of cycles for the session to close
+        await asyncio.sleep(0.25)
+
+
+class BaseTemplates(BaseTemplateSetup):
     async def test_push_pull_remote_defaults(self):
         # Push default Zabbix templates to remote
         await self.zci.push()
@@ -144,13 +160,3 @@ class BaseTemplates(BaseTest):
         await self.zci.push()
 
         self.settings.PUSH_BRANCH = "main"
-
-    async def asyncTearDown(self):
-        await self.zci._zabbix.zapi.logout()
-
-        # Close custom session, if it exists
-        if self.zci._zabbix._client_session:
-            await self.zci._zabbix._client_session.close()
-
-        # Wait a couple of cycles for the session to close
-        await asyncio.sleep(0.25)
