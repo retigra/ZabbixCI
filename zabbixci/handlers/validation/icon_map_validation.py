@@ -22,6 +22,11 @@ class IconMapValidationHandler(Handler):
         """
         Validation steps to perform on a changed file before it is processed as a icon_map.
         """
+        # Icon maps refer to icons, without them icon maps can't be exported or imported.
+        # Ignore the files, otherwise they are seen as deleted
+        if not self.settings.SYNC_ICONS:
+            return False
+
         if not changed_file.endswith(".yaml"):
             return False
 

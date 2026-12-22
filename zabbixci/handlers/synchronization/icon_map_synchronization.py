@@ -31,7 +31,7 @@ class IconMapHandler(IconMapValidationHandler):
 
         if not self.settings.SYNC_ICONS:
             logger.warning(
-                "SYNC_ICONS is disabled, unable to export icon maps without icons"
+                "SYNC_ICONS is disabled, icon maps are not synchronized without icons"
             )
             return []
 
