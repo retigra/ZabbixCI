@@ -1,0 +1,14 @@
+# Only list files that are ignored by git. Excluding a tracked file makes
+# setuptools_scm see a dirty tree, resulting in a .dev version in the image.
+**/.env*
+**/.venv
+**/__pycache__
+**/*.egg-info
+**/_version.py
+**/node_modules
+.mypy_cache
+.pytest_cache
+.ruff_cache
+/build
+/cache
+/*.yaml
