@@ -1,4 +1,4 @@
-from os import path
+from hashlib import sha256
 from typing import TextIO, TypedDict
 
 from ruamel.yaml import YAML
@@ -8,6 +8,21 @@ from zabbixci.cache.cache import Cache
 from zabbixci.settings import ApplicationSettings
 
 yaml = YAML()
+
+
+def script_filename(name: str) -> str:
+    """
+    Create a unique, filesystem-safe filename for a script name.
+
+    A "/" can't be used in a filename and subdirectories are reserved for the menu
+    path, so it is replaced by "_". A hash of the name is added to keep the filename
+    unique. For example a/b becomes a_b-<hash>.yaml. Other names are used as is.
+    """
+    if "/" not in name:
+        return f"{name}.yaml"
+
+    digest = sha256(name.encode()).hexdigest()[:12]
+    return f"{name.replace('/', '_')}-{digest}.yaml"
 
 
 class ScriptParameter(TypedDict):
@@ -67,6 +82,18 @@ class Script(Asset):
         return self.name
 
     @property
+    def key(self) -> tuple[str, str]:
+        """
+        Identity of the script in Zabbix. Unlike unique_name, this separates the script
+        "a/b" from the script "b" in the menu "a".
+        """
+        return (self.menu_path, self.name)
+
+    @property
+    def filename(self) -> str:
+        return script_filename(self.name)
+
+    @property
     def zabbix_dict(self) -> dict:
         return {
             "name": self.name,
@@ -119,15 +146,13 @@ class Script(Asset):
         yaml.dump(script_export, stream)
 
     def save(self):
-        # get folder structure to file
-        folder = path.dirname(self.unique_name)
+        # The menu path is the folder structure to the file
+        folder = f"{self.settings.CACHE_PATH}/{self.settings.SCRIPT_PREFIX_PATH}/{self.menu_path}"
 
-        Cache.makedirs(
-            f"{self.settings.CACHE_PATH}/{self.settings.SCRIPT_PREFIX_PATH}/{folder}",
-        )
+        Cache.makedirs(folder)
 
         with Cache.open(
-            f"{self.settings.CACHE_PATH}/{self.settings.SCRIPT_PREFIX_PATH}/{folder}/{self.name}.yaml",
+            f"{folder}/{self.filename}",
             "w",
         ) as file:
             self._yaml_dump(file)

@@ -14,6 +14,9 @@ matching subdirectories, so `Ping` in the menu `Network/Tools` becomes
 `scripts/Network/Tools/Ping.yaml`. The menu path and name together identify a script. If you
 change one of them, the old script is deleted and a new one is created.
 
+A `/` in the name of a script is replaced by `_` in the file name, followed by a hash that
+keeps the file name unique. The script `Start/stop` becomes `scripts/Start_stop-<hash>.yaml`.
+
 :::danger[Scripts can contain secrets]
 Scripts of the type SSH and Telnet contain a user name and password. ZabbixCI exports these
 as plain text. Exclude them with a [blacklist](../../guides/filtering/#scripts-with-a-menu-path) if
