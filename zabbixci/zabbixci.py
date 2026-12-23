@@ -154,6 +154,17 @@ class ZabbixCI:
                 )
                 self._git.pull(self.settings.REMOTE, branch=self.settings.PULL_BRANCH)
 
+        try:
+            return await self._push_zabbix_state()
+        finally:
+            # Files that stay behind after a dry run or a failure would be committed
+            # by the next run
+            self._git.clean()
+
+    async def _push_zabbix_state(self) -> PushResult:
+        """
+        Export the Zabbix state to the prepared cache, commit and push the changes
+        """
         # Reflect current Zabbix state in the cache
         Cleanup.cleanup_cache(self.settings)
 
@@ -321,6 +332,17 @@ class ZabbixCI:
             ResetMode.HARD,
         )
 
+        try:
+            return await self._pull_git_state()
+        finally:
+            # Files that stay behind after a failure would be committed by the next
+            # push
+            self._git.clean()
+
+    async def _pull_git_state(self) -> PullResult:
+        """
+        Compare the Zabbix state with the prepared cache and import the differences
+        """
         current_revision = self._git.get_current_revision()
 
         # Reflect current Zabbix state in the cache
@@ -525,8 +547,6 @@ class ZabbixCI:
                 ", ".join(result.templates.failed),
             )
 
-        # clean local changes
-        self._git.clean()
         return result
 
     def generate_images(self, image_type: str) -> bool:

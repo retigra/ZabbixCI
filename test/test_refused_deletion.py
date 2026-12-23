@@ -91,7 +91,11 @@ class TestRefusedDeletion(unittest.TestCase):
                 asset_class,
                 open_method,
                 side_effect=lambda file, _settings: SimpleNamespace(
-                    name=file, unique_name=file, uuid=file, is_template=True
+                    name=file,
+                    unique_name=file,
+                    key=("", file),
+                    uuid=file,
+                    is_template=True,
                 ),
             ),
         ):
@@ -108,7 +112,12 @@ class TestRefusedDeletion(unittest.TestCase):
 
     def objects(self, id_attribute: str) -> list[SimpleNamespace]:
         return [
-            SimpleNamespace(name=name, unique_name=name, **{id_attribute: asset_id})
+            SimpleNamespace(
+                name=name,
+                unique_name=name,
+                key=("", name),
+                **{id_attribute: asset_id},
+            )
             for name, asset_id in IDS.items()
         ]
 
