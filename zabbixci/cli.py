@@ -13,7 +13,7 @@ from zabbixci.cache.cache import Cache
 from zabbixci.cache.cleanup import Cleanup
 from zabbixci.exceptions import BaseZabbixCIError
 from zabbixci.logging import CustomFormatter, StatusCodeHandler
-from zabbixci.middleware import Middleware, apply_middleware
+from zabbixci.middleware import Middleware, TrapperMiddleware, apply_middleware
 from zabbixci.results import RunResult
 from zabbixci.settings import ApplicationSettings, ZabbixCISettings
 from zabbixci.zabbixci import ZabbixCI
@@ -410,6 +410,42 @@ def read_args(args: list[str] | None = None):
         help="Git commit message",
     )
 
+    # Reporting
+    trapper_group = method_parser.add_argument_group("Zabbix trapper")
+    trapper_group.add_argument(
+        "--trapper",
+        help="Report the outcome and logs of push and pull to Zabbix trapper items, requires Zabbix 7.0+",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    trapper_group.add_argument(
+        "--trapper-host",
+        help="Technical name of the Zabbix host linked to the ZabbixCI template, defaults to ZabbixCI",
+    )
+    trapper_group.add_argument(
+        "--trapper-log-level",
+        help="Minimum level of the logs to report (DEBUG, INFO, WARNING or ERROR), defaults to WARNING",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-url",
+        help="URL of the Zabbix server to report to, defaults to the synchronized Zabbix server",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-user",
+        help="Zabbix user for reporting",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-password",
+        help="Zabbix password for reporting",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-token",
+        help="Zabbix API token for reporting",
+    )
+
     zabbixci_advanced_group = method_parser.add_argument_group("ZabbixCI advanced")
 
     # ZabbixCI advanced
@@ -542,14 +578,19 @@ def parse_cli(custom_args: list[str] | None = None):
         handlers=[ch],
     )
 
-    zabbixci_logger = logging.getLogger("zabbixci")
-    zabbixci_logger.setLevel(
+    zabbixci_level = (
         logging.DEBUG
         if settings.DEBUG or settings.DEBUG_ALL
         else logging.INFO
         if settings.VERBOSE
         else logging.WARN
     )
+
+    zabbixci_logger = logging.getLogger("zabbixci")
+    zabbixci_logger.setLevel(zabbixci_level)
+
+    # Middleware can lower the level of the logger, keep that out of the console
+    ch.setLevel(zabbixci_level)
 
     settings_debug = {
         **settings.__dict__,
@@ -558,6 +599,8 @@ def parse_cli(custom_args: list[str] | None = None):
         "REMOTE": "********",
         "GIT_PASSWORD": "********",
         "GIT_KEYPASSPHRASE": "********",
+        "TRAPPER_ZABBIX_PASSWORD": "********",
+        "TRAPPER_ZABBIX_TOKEN": "********",
     }
 
     logger.debug("Settings: %s", settings_debug)
@@ -576,6 +619,9 @@ def create_middlewares(settings: ApplicationSettings) -> list[Middleware]:
     Create the middlewares that are enabled in the settings
     """
     middlewares: list[Middleware] = []
+
+    if settings.TRAPPER:
+        middlewares.append(TrapperMiddleware(settings))
 
     return middlewares
 
