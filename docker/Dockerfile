@@ -13,15 +13,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --no-install-project --no-dev
 
-# Copy source and .git for setuptools_scm version resolution
-COPY pyproject.toml /app/
-COPY zabbixci /app/zabbixci
-COPY .git /app/.git
+# Copy the full repository, setuptools_scm resolves the version from .git and
+# reports a development version when tracked files are missing
+COPY . /app
 
 # Install the project non-editable, the runtime stage only receives the .venv
 RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --no-dev --no-editable
 
 
