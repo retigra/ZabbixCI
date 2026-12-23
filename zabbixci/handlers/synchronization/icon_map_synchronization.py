@@ -63,7 +63,7 @@ class IconMapHandler(IconMapValidationHandler):
         changed_files: list[str],
         icon_map_objects: list[IconMap],
         image_objects: list[Image],
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
         """
         Import icon maps into Zabbix based on changed files.
 
@@ -71,12 +71,12 @@ class IconMapHandler(IconMapValidationHandler):
         :param icon_map_objects: List of icon map objects from Zabbix, needed for choice between creation or update
         :param image_objects: List of image objects from Zabbix, needed to open icon_map exports
 
-        :return: List of imported icon_map names
+        :return: Tuple of imported icon_map names and failed icon_map names
         """
         icon_maps: list[IconMap] = []
 
         if not self.settings.SYNC_ICON_MAPS:
-            return []
+            return ([], [])
 
         for file in changed_files:
             if not self.read_validation(file):
@@ -123,6 +123,8 @@ class IconMapHandler(IconMapValidationHandler):
                     logger.debug("Error details: %s", e)
                     failed_icon_maps.append(icon_map)
 
+        failed_names: list[str] = []
+
         if failed_icon_maps:
             for icon_map in failed_icon_maps:
                 try:
@@ -131,8 +133,13 @@ class IconMapHandler(IconMapValidationHandler):
                     logger.error(
                         "Error importing icon mapping %s: %s", icon_map.name, e
                     )
+                    failed_names.append(icon_map.name)
 
-        return [t.name for t in icon_maps]
+        imported_names = [
+            icon_map.name for icon_map in icon_maps if icon_map.name not in failed_names
+        ]
+
+        return (imported_names, failed_names)
 
     def delete_file_changes(
         self,

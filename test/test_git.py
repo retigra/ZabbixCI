@@ -119,12 +119,11 @@ class TestGitCacheReuse(unittest.IsolatedAsyncioTestCase):
             patcher = patch(f"zabbixci.zabbixci.{name}")
             handler = patcher.start().return_value
             self.addCleanup(patcher.stop)
-            handler.import_file_changes.return_value = []
+            handler.import_file_changes.return_value = ([], [])
             handler.delete_file_changes.return_value = []
 
             if name == "TemplateHandler":
                 handler.templates_to_cache = AsyncMock(return_value=[])
-                handler.import_file_changes.return_value = ([], [])
 
         self.settings.PULL_BRANCH = "main"
         self.settings.PUSH_BRANCH = "main"

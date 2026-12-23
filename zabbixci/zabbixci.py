@@ -18,6 +18,7 @@ from zabbixci.handlers.synchronization.image_generation import ImageGenerationHa
 from zabbixci.handlers.synchronization.image_synchronization import ImageHandler
 from zabbixci.handlers.synchronization.script_synchronization import ScriptHandler
 from zabbixci.handlers.synchronization.template_synchronization import TemplateHandler
+from zabbixci.results import AssetResult, PullResult, PushResult
 from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix import Zabbix, ZabbixConstants
 
@@ -94,9 +95,11 @@ class ZabbixCI:
             self.settings.CACHE_PATH, git_cb, self.settings, **self.settings.GIT_KWARGS
         )
 
-    async def push(self) -> bool:
+    async def push(self) -> PushResult:
         """
         Fetch Zabbix state and commit changes to git remote
+
+        :return: Files changed in Git, evaluates to False without changes
         """
         if not self._git or not self._zabbix:
             raise ValueError(
@@ -150,9 +153,19 @@ class ZabbixCI:
         # Check if there are any changes to commit
         if not self._git.has_changes and not self._git.ahead_of_remote:
             self.logger.info("No changes detected")
-            return False
+            return PushResult(dry_run=self.settings.DRY_RUN)
 
         self.logger.info("Remote differs from local state, preparing to push")
+        result = PushResult(dry_run=self.settings.DRY_RUN)
+
+        for relative_path, status in self._git.status().items():
+            if status == FileStatus.WT_NEW:
+                result.added.append(relative_path)
+            elif status == FileStatus.WT_DELETED:
+                result.deleted.append(relative_path)
+            else:
+                result.modified.append(relative_path)
+
         change_amount = len(self._git.status())
 
         diff = self._git.diff()
@@ -257,11 +270,13 @@ class ZabbixCI:
                 self.settings.PUSH_BRANCH,
             )
 
-        return change_amount > 0
+        return result
 
-    async def pull(self) -> bool:
+    async def pull(self) -> PullResult:
         """
         Pull current state from git remote and update Zabbix
+
+        :return: Assets changed in Zabbix, evaluates to False without changes
         """
         if not self._git or not self._zabbix:
             raise ValueError(
@@ -379,127 +394,120 @@ class ZabbixCI:
         # Sync the file cache with the desired git state
         self._git.reset(current_revision, ResetMode.HARD)
 
-        imported_template_ids, failed_template_names = (
-            template_handler.import_file_changes(changed_files)
-        )
-        deleted_template_names = template_handler.delete_file_changes(
-            deleted_files,
-            [*imported_template_ids, *failed_template_names],
-            template_objects,
-        )
+        result = PullResult(dry_run=self.settings.DRY_RUN)
 
-        imported_images = image_handler.import_file_changes(
+        imported, failed = template_handler.import_file_changes(changed_files)
+        deleted = template_handler.delete_file_changes(
+            deleted_files, [*imported, *failed], template_objects
+        )
+        result.templates = AssetResult(imported, deleted, failed)
+
+        imported, failed = image_handler.import_file_changes(
             changed_files, image_objects
         )
+        result.images = AssetResult(imported, failed=failed)
 
-        if imported_images:
+        if imported:
             # Update available image objects (only needed for Zabbix image id's)
             image_objects = image_handler.images_to_cache()
 
-        imported_icon_maps = icon_map_handler.import_file_changes(
+        imported, failed = icon_map_handler.import_file_changes(
             changed_files, icon_map_objects, image_objects
         )
-        deleted_icon_map_names = icon_map_handler.delete_file_changes(
-            deleted_files, imported_icon_maps, icon_map_objects
+        deleted = icon_map_handler.delete_file_changes(
+            deleted_files, [*imported, *failed], icon_map_objects
+        )
+        result.icon_maps = AssetResult(imported, deleted, failed)
+
+        # Images can only be deleted after the icon maps that use them
+        result.images.deleted = image_handler.delete_file_changes(
+            deleted_files,
+            [*result.images.imported, *result.images.failed],
+            image_objects,
         )
 
-        deleted_image_names = image_handler.delete_file_changes(
-            deleted_files, imported_images, image_objects
-        )
-
-        imported_scripts = script_handler.import_file_changes(
+        imported, failed = script_handler.import_file_changes(
             changed_files, script_objects
         )
-
-        deleted_scripts = script_handler.delete_file_changes(
-            deleted_files, imported_scripts, script_objects
+        deleted = script_handler.delete_file_changes(
+            deleted_files, [*imported, *failed], script_objects
         )
-        imported_macros = macro_handler.import_file_changes(
+        result.scripts = AssetResult(imported, deleted, failed)
+
+        imported, failed = macro_handler.import_file_changes(
             changed_files, macro_objects
         )
-        deleted_macro_names = macro_handler.delete_file_changes(
-            deleted_files, imported_macros, macro_objects
+        deleted = macro_handler.delete_file_changes(
+            deleted_files, [*imported, *failed], macro_objects
         )
-
-        has_changes = bool(
-            imported_template_ids
-            or deleted_template_names
-            or imported_images
-            or deleted_image_names
-            or imported_icon_maps
-            or deleted_icon_map_names
-            or imported_scripts
-            or deleted_scripts
-            or imported_macros
-            or deleted_macro_names
-        )
+        result.global_macros = AssetResult(imported, deleted, failed)
 
         # Inform user about the changes
         if self.settings.DRY_RUN:
             self.logger.info("Dry run enabled, no changes will be made to Zabbix")
             self.logger.info(
                 "Would have imported %s templates, deleted %s templates",
-                len(imported_template_ids),
-                len(deleted_template_names),
+                len(result.templates.imported),
+                len(result.templates.deleted),
             )
             self.logger.info(
                 "Would have imported %s images, deleted %s images",
-                len(imported_images),
-                len(deleted_image_names),
+                len(result.images.imported),
+                len(result.images.deleted),
             )
             self.logger.info(
                 "Would have imported %s icon maps, deleted %s icon maps",
-                len(imported_icon_maps),
-                len(deleted_icon_map_names),
+                len(result.icon_maps.imported),
+                len(result.icon_maps.deleted),
             )
             self.logger.info(
                 "Would have imported %s scripts, deleted %s scripts",
-                len(imported_scripts),
-                len(deleted_scripts),
+                len(result.scripts.imported),
+                len(result.scripts.deleted),
             )
             self.logger.info(
                 "Would have imported %s global macros, deleted %s global macros",
-                len(imported_macros),
-                len(deleted_macro_names),
+                len(result.global_macros.imported),
+                len(result.global_macros.deleted),
             )
-        elif has_changes:
+        elif result.changed:
             self.logger.info(
                 "Imported %s templates, deleted %s templates",
-                len(imported_template_ids),
-                len(deleted_template_names),
+                len(result.templates.imported),
+                len(result.templates.deleted),
             )
             self.logger.info(
                 "Imported %s images, deleted %s images",
-                len(imported_images),
-                len(deleted_image_names),
+                len(result.images.imported),
+                len(result.images.deleted),
             )
             self.logger.info(
                 "Imported %s icon maps, deleted %s icon maps",
-                len(imported_icon_maps),
-                len(deleted_icon_map_names),
+                len(result.icon_maps.imported),
+                len(result.icon_maps.deleted),
             )
             self.logger.info(
                 "Imported %s scripts, deleted %s scripts",
-                len(imported_scripts),
-                len(deleted_scripts),
+                len(result.scripts.imported),
+                len(result.scripts.deleted),
             )
             self.logger.info(
                 "Imported %s global macros, deleted %s global macros",
-                len(imported_macros),
-                len(deleted_macro_names),
+                len(result.global_macros.imported),
+                len(result.global_macros.deleted),
             )
-        else:
+        elif not any(asset.failed for asset in result.assets.values()):
             self.logger.info("No changes detected, Zabbix is up to date")
 
-        if failed_template_names:
+        if result.templates.failed:
             self.logger.error(
                 "Failed to import the following templates: %s",
-                ", ".join(failed_template_names),
+                ", ".join(result.templates.failed),
             )
 
         # clean local changes
         self._git.clean()
-        return has_changes
+        return result
 
     def generate_images(self, image_type: str) -> bool:
         """

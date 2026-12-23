@@ -55,12 +55,14 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
         self,
         changed_files: list[str],
         macro_objects: list[GlobalMacro],
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
         """
         Import global macros into Zabbix based on changed files.
+
+        :return: Tuple of imported macro names and failed macro names
         """
         if not self.settings.SYNC_GLOBAL_MACROS:
-            return []
+            return ([], [])
 
         macros: list[GlobalMacro] = []
 
@@ -119,14 +121,21 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
                 logger.debug("Error details: %s", e)
                 failed_macros.append(macro)
 
+        failed_names: list[str] = []
+
         if failed_macros and not self.settings.DRY_RUN:
             for macro in failed_macros:
                 try:
                     __import_macro(macro)
                 except Exception as e:  # pragma: no cover - defensive retry pattern
                     logger.error("Error importing global macro %s: %s", macro.name, e)
+                    failed_names.append(macro.name)
 
-        return [m.name for m in macros]
+        imported_names = [
+            macro.name for macro in macros if macro.name not in failed_names
+        ]
+
+        return (imported_names, failed_names)
 
     def delete_file_changes(
         self,
