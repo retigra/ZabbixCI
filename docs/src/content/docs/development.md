@@ -99,7 +99,7 @@ changes in a dry run.
 | `PullResult` | `templates`, `images`, `icon_maps`, `scripts` and `global_macros`: an `AssetResult` for each type |
 | `AssetResult` | `imported`, `deleted` and `failed`: UUIDs of templates, names of other assets |
 
-Errors in a single asset are logged and not raised. The assets that could not be imported are in `failed`, and do not count
+Errors in a single asset are logged and not raised. The assets that could not be imported or deleted are in `failed`, and do not count
 as changes:
 
 ```python

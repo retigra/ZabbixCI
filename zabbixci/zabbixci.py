@@ -416,8 +416,10 @@ class ZabbixCI:
         result = PullResult(dry_run=self.settings.DRY_RUN)
 
         imported, failed = template_handler.import_file_changes(changed_files)
-        deleted = template_handler.delete_file_changes(deleted_files, template_objects)
-        result.templates = AssetResult(imported, deleted, failed)
+        deleted, not_deleted = template_handler.delete_file_changes(
+            deleted_files, template_objects
+        )
+        result.templates = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         imported, failed = image_handler.import_file_changes(
             changed_files, image_objects
@@ -431,33 +433,34 @@ class ZabbixCI:
         imported, failed = icon_map_handler.import_file_changes(
             changed_files, icon_map_objects, image_objects
         )
-        deleted = icon_map_handler.delete_file_changes(
+        deleted, not_deleted = icon_map_handler.delete_file_changes(
             deleted_files, [*imported, *failed], icon_map_objects
         )
-        result.icon_maps = AssetResult(imported, deleted, failed)
+        result.icon_maps = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         # Images can only be deleted after the icon maps that use them
-        result.images.deleted = image_handler.delete_file_changes(
+        result.images.deleted, not_deleted = image_handler.delete_file_changes(
             deleted_files,
             [*result.images.imported, *result.images.failed],
             image_objects,
         )
+        result.images.failed.extend(not_deleted)
 
         imported, failed = script_handler.import_file_changes(
             changed_files, script_objects
         )
-        deleted = script_handler.delete_file_changes(
+        deleted, not_deleted = script_handler.delete_file_changes(
             deleted_files, [*imported, *failed], script_objects
         )
-        result.scripts = AssetResult(imported, deleted, failed)
+        result.scripts = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         imported, failed = macro_handler.import_file_changes(
             changed_files, macro_objects
         )
-        deleted = macro_handler.delete_file_changes(
+        deleted, not_deleted = macro_handler.delete_file_changes(
             deleted_files, [*imported, *failed], macro_objects
         )
-        result.global_macros = AssetResult(imported, deleted, failed)
+        result.global_macros = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         # Inform user about the changes
         if self.settings.DRY_RUN:
@@ -518,7 +521,7 @@ class ZabbixCI:
 
         if result.templates.failed:
             self.logger.error(
-                "Failed to import the following templates: %s",
+                "Failed to import or delete the following templates: %s",
                 ", ".join(result.templates.failed),
             )
 

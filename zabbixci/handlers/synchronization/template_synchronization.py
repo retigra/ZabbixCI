@@ -16,6 +16,7 @@ from zabbix_utils import APIRequestError, ProcessingError
 
 from zabbixci.assets.template import Template
 from zabbixci.exceptions import ZabbixError
+from zabbixci.handlers.synchronization.deletion import delete_assets
 from zabbixci.handlers.validation.template_validation import TemplateValidationHandler
 from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix.zabbix import Zabbix
@@ -287,7 +288,7 @@ class TemplateHandler(TemplateValidationHandler):
         self,
         deleted_files: list[str],
         template_objects: list[dict],
-    ):
+    ) -> tuple[list[str], list[str]]:
         """
         Delete templates from Zabbix based on deleted files. Templates that are still in
         Git are kept, so changed files must be imported first.
@@ -295,10 +296,10 @@ class TemplateHandler(TemplateValidationHandler):
         :param deleted_files: List of deleted files
         :param template_objects: List of template objects from Zabbix needed for deletion in current Zabbix instance
 
-        :return: List of deleted template names
+        :return: Tuple of deleted template names and UUIDs of templates that Zabbix refused to delete
         """
         if self.settings.SYNC_TEMPLATES is False:
-            return []
+            return ([], [])
 
         deletion_queue: list[Template] = []
 
@@ -328,9 +329,10 @@ class TemplateHandler(TemplateValidationHandler):
 
         # Delete templates in deletion queue
         deleted_template_names: list[str] = []
+        failed_uuids: list[str] = []
 
         if deletion_queue:
-            template_ids = []
+            templates: dict[str, Template] = {}
             objects_by_uuid = {obj["uuid"]: obj for obj in template_objects}
 
             for t in deletion_queue:
@@ -369,15 +371,26 @@ class TemplateHandler(TemplateValidationHandler):
                         )
                         continue
 
-                template_ids.append(t_obj["templateid"])
-                deleted_template_names.append(t.name)
+                templates[t_obj["templateid"]] = t
 
-            logger.info("Deleting %d templates from Zabbix", len(template_ids))
+            logger.info("Deleting %d templates from Zabbix", len(templates))
 
-            if template_ids and not self.settings.DRY_RUN:
-                self._zabbix.delete_templates(template_ids)
+            failed_ids: list[str] = []
 
-        return deleted_template_names
+            if not self.settings.DRY_RUN:
+                failed_ids = delete_assets(
+                    self._zabbix.delete_templates,
+                    {template_id: t.name for template_id, t in templates.items()},
+                    "template",
+                )
+
+            for template_id, t in templates.items():
+                if template_id in failed_ids:
+                    failed_uuids.append(t.uuid)
+                else:
+                    deleted_template_names.append(t.name)
+
+        return (deleted_template_names, failed_uuids)
 
     @staticmethod
     def template_usage(
