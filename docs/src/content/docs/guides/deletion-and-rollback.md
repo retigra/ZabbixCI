@@ -10,6 +10,7 @@ Deletions are synchronized like any other change:
 
 Only assets in [scope](../../how-it-works/#scope) are deleted. A template that moved to
 another path or was renamed is recognized by its UUID, so it is updated and not deleted.
+This also applies if the template is in Git, but skipped or failed to import.
 
 ## Templates that are in use
 

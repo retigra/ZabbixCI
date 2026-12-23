@@ -451,6 +451,13 @@ wheels = [
 ]
 
 [[packages]]
+name = "tenacity"
+version = "9.2.1"
+index = "https://pypi.org/simple"
+sdist = { url = "https://files.pythonhosted.org/packages/82/9e/497c1c8ebe5a5b5d1d4a7511aea22c0bb1a97e3170d98abdef0e1b34265a/tenacity-9.2.1.tar.gz", upload-time = 2026-10-07T12:13:01Z, size = 58261, hashes = { sha256 = "a606b5c808d0cded4a359d5b9932d867ff2a6a6b64d37350260fd01bbdf83839" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/d6/26/1ff2b0721ac66a3ec5b1402b333110b352ab0a8724052ac279a7b82d40c4/tenacity-9.2.1-py3-none-any.whl", upload-time = 2026-10-07T12:13:00Z, size = 32310, hashes = { sha256 = "9e56f17539296baab7beabb08b92f6ee3d7be92d8be72d763360677c2ad6580e" } }]
+
+[[packages]]
 name = "typing-extensions"
 version = "4.15.0"
 marker = "python_full_version < '3.13'"
