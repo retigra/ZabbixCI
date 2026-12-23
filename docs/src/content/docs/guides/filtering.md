@@ -17,6 +17,9 @@ With a whitelist, only the listed assets are synchronized. With a blacklist, eve
 the listed assets is synchronized. If you use both, an asset has to be on the whitelist and not on
 the blacklist.
 
+All lists are empty by default, except `global_macro_whitelist`. Its default matches no macros, so
+you have to [select the global macros](../../assets/global-macros/#select-macros) to synchronize.
+
 Assets that are filtered out are ignored completely. They are not deleted either, not in Zabbix
 and not in Git.
 

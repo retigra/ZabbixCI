@@ -134,7 +134,9 @@ class ApplicationSettings:
         self.ICON_MAP_BLACKLIST = ""
         self.SCRIPT_WHITELIST = ""
         self.SCRIPT_BLACKLIST = ""
-        self.GLOBAL_MACRO_WHITELIST = ""
+        # Matches no existing macros, so a pull doesn't delete the global macros in
+        # Zabbix until the user has selected the macros to synchronize
+        self.GLOBAL_MACRO_WHITELIST = "{$ZABBIXCI_EXAMPLE}"
         self.GLOBAL_MACRO_BLACKLIST = ""
         self.SCRIPT_WITHOUT_USRGRP = False
         self.SCRIPT_DEFAULT_USRGRP = "Zabbix administrators"

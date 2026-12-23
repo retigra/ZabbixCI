@@ -4,6 +4,9 @@ import unittest
 
 from zabbixci.assets.global_macro import SECRET_TYPE, GlobalMacro, macro_filename
 from zabbixci.cache.cache import Cache
+from zabbixci.handlers.validation.global_macro_validation import (
+    GlobalMacroValidationHandler,
+)
 from zabbixci.settings import ApplicationSettings
 
 
@@ -16,6 +19,14 @@ class TestGlobalMacroAsset(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_default_whitelist_blocks_macros(self):
+        handler = GlobalMacroValidationHandler(self.settings)
+
+        for regex_matching in (False, True):
+            with self.subTest(regex_matching=regex_matching):
+                self.settings.REGEX_MATCHING = regex_matching
+                self.assertTrue(handler.enforce_whitelist("{$SNMP_COMMUNITY}"))
 
     def test_filename_without_context(self):
         self.assertEqual(macro_filename("{$FOO_BAR}"), "FOO_BAR.yaml")

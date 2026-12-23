@@ -159,6 +159,7 @@ script_default_usrgrp: "Zabbix administrators"
 
 ### Option: sync_global_macros
 # Synchronize Zabbix global macros.
+# Also set global_macro_whitelist, its default matches no macros.
 # Mandatory: no
 # Default: false
 sync_global_macros: false
@@ -227,9 +228,12 @@ script_blacklist: ""
 # Comma separated list of global macro names
 # to synchronize explicitly.
 # If set, all other global macros will be ignored.
+# The default is an example that matches no macros, so existing
+# macros are not deleted by a pull. Replace it with your own macros.
+# When empty, all global macros are synchronized.
 # Mandatory: no
-# Default: ""
-global_macro_whitelist: ""
+# Default: "{$ZABBIXCI_EXAMPLE}"
+global_macro_whitelist: "{$ZABBIXCI_EXAMPLE}"
 
 ### Option: global_macro_blacklist
 # Comma separated list of global macro names

@@ -185,7 +185,7 @@ def read_args(args: list[str] | None = None):
     )
     zabbixci_group.add_argument(
         "--global-macro-whitelist",
-        help="Comma separated list of global macros to include",
+        help="Comma separated list of global macros to include, set this to synchronize global macros",
     )
     zabbixci_group.add_argument(
         "--global-macro-blacklist",
