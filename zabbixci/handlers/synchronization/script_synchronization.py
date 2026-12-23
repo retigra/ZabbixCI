@@ -107,15 +107,12 @@ class ScriptHandler(ScriptValidationHandler):
                     self.settings.SCRIPT_DEFAULT_USRGRP
                 )["usrgrpid"]
 
-            if script.unique_name in [t.unique_name for t in script_objects]:
+            if script.key in [t.key for t in script_objects]:
                 logger.info("Updating: %s", script.unique_name)
 
                 old_script = next(
                     filter(
-                        lambda dt: (
-                            dt.unique_name == script.unique_name
-                            and script.menu_path == dt.menu_path
-                        ),
+                        lambda dt: dt.key == script.key,
                         script_objects,
                     )
                 )
@@ -181,6 +178,7 @@ class ScriptHandler(ScriptValidationHandler):
         :return: List of deleted script names
         """
         deletion_queue: list[str] = []
+        deletion_keys: list[tuple[str, str]] = []
 
         if not self.settings.SYNC_SCRIPTS:
             return []
@@ -205,13 +203,14 @@ class ScriptHandler(ScriptValidationHandler):
                 continue
 
             deletion_queue.append(script.unique_name)
+            deletion_keys.append(script.key)
             logger.info("Added %s to deletion queue", script.unique_name)
 
         if deletion_queue:
             script_ids = [
                 t.scriptid
                 for t in list(
-                    filter(lambda dt: dt.unique_name in deletion_queue, script_objects)
+                    filter(lambda dt: dt.key in deletion_keys, script_objects)
                 )
             ]
 
