@@ -3,7 +3,7 @@
 # To get more information about
 # using ZabbixCI, please visit:
 #
-# https://github.com/retigra/ZabbixCI
+# https://retigra.github.io/ZabbixCI/
 
 #### GENERAL CONFIGURATION ####
 
@@ -30,6 +30,18 @@ template_prefix_path: "templates"
 # Mandatory: no
 # Default: "images"
 image_prefix_path: "images"
+
+### Option: icon_map_prefix_path
+# The path in the Git repository used to store icon maps.
+# Mandatory: no
+# Default: "icon-maps"
+icon_map_prefix_path: "icon-maps"
+
+### Option: script_prefix_path
+# The path in the Git repository used to store scripts.
+# Mandatory: no
+# Default: "scripts"
+script_prefix_path: "scripts"
 
 ### Option: global_macro_prefix_path
 # The path in the Git repository used to store global macros.
@@ -120,6 +132,31 @@ sync_icons: false
 # Default: false
 sync_backgrounds: false
 
+### Option: sync_icon_maps
+# Synchronize Zabbix icon maps.
+# Requires sync_icons, icon maps are not synchronized without it.
+# Mandatory: no
+# Default: false
+sync_icon_maps: false
+
+### Option: sync_scripts
+# Synchronize Zabbix global scripts.
+# Mandatory: no
+# Default: false
+sync_scripts: false
+
+### Option: script_without_usrgrp
+# Export all scripts with script_default_usrgrp instead of their own user group.
+# Mandatory: no
+# Default: false
+script_without_usrgrp: false
+
+### Option: script_default_usrgrp
+# User group for scripts whose user group does not exist in Zabbix.
+# Mandatory: no
+# Default: "Zabbix administrators"
+script_default_usrgrp: "Zabbix administrators"
+
 ### Option: sync_global_macros
 # Synchronize Zabbix global macros.
 # Mandatory: no
@@ -153,6 +190,38 @@ image_whitelist: ""
 # Mandatory: no
 # Default: ""
 image_blacklist: ""
+
+### Option: icon_map_whitelist
+# Comma separated list of icon map names
+# to synchronize explicitly.
+# If set, all other icon maps will be ignored.
+# Mandatory: no
+# Default: ""
+icon_map_whitelist: ""
+
+### Option: icon_map_blacklist
+# Comma separated list of icon map names
+# to ignore during synchronization.
+# All other icon maps will be synced.
+# Mandatory: no
+# Default: ""
+icon_map_blacklist: ""
+
+### Option: script_whitelist
+# Comma separated list of script names, including the menu path,
+# to synchronize explicitly.
+# If set, all other scripts will be ignored.
+# Mandatory: no
+# Default: ""
+script_whitelist: ""
+
+### Option: script_blacklist
+# Comma separated list of script names, including the menu path,
+# to ignore during synchronization.
+# All other scripts will be synced.
+# Mandatory: no
+# Default: ""
+script_blacklist: ""
 
 ### Option: global_macro_whitelist
 # Comma separated list of global macro names
@@ -222,7 +291,7 @@ zabbix_token: ""
 # Remote Git repository to use for synchronization.
 # Mandatory: yes
 # Default: ""
-remote: "git@github.com/org/repo.git"
+remote: "git@github.com:org/repo.git"
 
 ### Option: pull_branch
 # Git branch used to pull for synchronization.
@@ -269,13 +338,13 @@ git_keypassphrase: null
 ### Option: git_author_name
 # Author name to use for Git commits.
 # Mandatory: no
-# Default: Zabbix CI
+# Default: ZabbixCI
 git_author_name: "ZabbixCI"
 
 ### Option: git_author_email
 # Author email to use for Git commits.
 # Mandatory: no
-# Default:
+# Default: zabbixci@localhost
 git_author_email: "zabbixci@localhost"
 
 ### Option: git_commit_message
@@ -325,8 +394,8 @@ ignore_template_version: false
 # This can be used to ignore self-signed certificates.
 # Do not use this in production!
 # Mandatory: no
-# Default: true
-insecure_ssl_verify: true
+# Default: false
+insecure_ssl_verify: false
 
 ### Option: ca_bundle
 # Custom CA bundle to use.

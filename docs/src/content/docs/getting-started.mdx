@@ -1,0 +1,180 @@
+---
+title: Getting started
+description: Install ZabbixCI, push your Zabbix templates to Git and import your first change.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+ZabbixCI synchronizes templates and other assets between Zabbix and a Git repository. `push` exports the state of
+Zabbix to Git, `pull` imports the repository into Zabbix. On this page you install ZabbixCI and use both.
+
+## Before you start
+
+ZabbixCI does not have to run on the Zabbix server. You need:
+
+- Python 3.11 or newer, or a container runtime
+- A Zabbix server, version 6.0 or newer, preferably one for testing
+- A [Zabbix API token](https://www.zabbix.com/documentation/current/en/manual/web_interface/frontend_sections/users/api_tokens)
+  of a user with the Super admin role
+- A Git repository, which can be empty, and an SSH key or access token to push to it
+
+## Install
+
+<Tabs syncKey="install">
+  <TabItem label="pip">
+    ```bash
+    python3 -m venv zabbixci-venv
+    source zabbixci-venv/bin/activate
+    pip install zabbixci
+    ```
+
+    Many operating systems do not allow installing packages outside a
+    [virtual environment](https://docs.python.org/3/tutorial/venv.html), which is
+    why one is created here.
+  </TabItem>
+  <TabItem label="uv">
+    ```bash
+    uv tool install zabbixci
+    ```
+  </TabItem>
+  <TabItem label="Container">
+    ```bash
+    docker pull ghcr.io/retigra/zabbixci:latest
+    ```
+
+    See [containers](../guides/containers/) for how to pass configuration and
+    credentials.
+  </TabItem>
+</Tabs>
+
+## Configure ZabbixCI
+
+<Steps>
+
+1. Create a directory. It will hold your configuration and a local copy of the
+   repository, called the cache.
+
+   ```bash
+   mkdir zabbixci && cd zabbixci
+   ```
+
+2. Create `config.yaml` with your own values:
+
+   <Tabs syncKey="git-auth">
+     <TabItem label="SSH">
+       ```yaml title="config.yaml"
+       zabbix_url: https://zabbix.example.com
+       zabbix_token: your_zabbix_api_token
+
+       # Only this template group and the groups below it are synchronized
+       root_template_group: Templates
+
+       remote: git@github.com:your-org/zabbix-config.git
+       git_pubkey: /home/user/.ssh/id_ed25519.pub
+       git_privkey: /home/user/.ssh/id_ed25519
+       # git_keypassphrase: your_passphrase
+       ```
+
+       If your key is loaded in `ssh-agent`, leave out the `git_*` options.
+     </TabItem>
+     <TabItem label="HTTPS">
+       ```yaml title="config.yaml"
+       zabbix_url: https://zabbix.example.com
+       zabbix_token: your_zabbix_api_token
+
+       # Only this template group and the groups below it are synchronized
+       root_template_group: Templates
+
+       remote: https://github.com/your-org/zabbix-config.git
+       git_username: your_username
+       git_password: your_access_token
+       ```
+     </TabItem>
+   </Tabs>
+
+   The file contains secrets, so do not commit it. You can also set secrets with
+   [environment variables](../reference/configuration/).
+
+</Steps>
+
+## Push your templates to Git
+
+Start with a dry run. It shows what would happen, without changing Zabbix or the
+remote repository:
+
+```console wrap
+$ zabbixci push -v --config config.yaml --dry-run
+2026-12-22 14:00:58  [INFO]: Found 282 templates in Zabbix
+2026-12-22 14:00:58  [INFO]: Processing batch 1/57
+2026-12-22 14:01:00  [INFO]: Exported Zabbix template: MikroTik RB2011iL-IN by SNMP
+...
+2026-12-22 14:03:01  [INFO]: Remote differs from local state, preparing to push
+2026-12-22 14:03:01  [INFO]: Detected change in: ./cache/templates/Applications/Apache Kafka by JMX.yaml
+...
+2026-12-22 14:03:53  [INFO]: Dry run enabled, would have committed 282 new changes to git@github.com:your-org/zabbix-config.git:main
+```
+
+No errors? Run it again without `--dry-run`:
+
+```console wrap
+$ zabbixci push -v --config config.yaml
+...
+2026-12-22 14:07:29  [INFO]: Staged changes from zabbix.example.com committed to main
+2026-12-22 14:07:34  [INFO]: Committed 282 new changes to git@github.com:your-org/zabbix-config.git:main
+```
+
+Your templates are now in Git, in directories that follow your template groups:
+
+![A Git repository with a directory for each template group](../../assets/screenshots/git_repo_filled.png)
+
+## Make a change in Zabbix
+
+Change something small in one of your templates. Here, some text was added to the
+description of `HP iLO by SNMP`. Then push again:
+
+```console wrap
+$ zabbixci push -v --config config.yaml
+...
+2026-12-22 14:16:55  [INFO]: Detected change in: ./cache/templates/Server hardware/HP iLO by SNMP.yaml
+2026-12-22 14:16:55  [INFO]: Staged changes from zabbix.example.com committed to main
+2026-12-22 14:16:57  [INFO]: Committed 1 new changes to git@github.com:your-org/zabbix-config.git:main
+```
+
+Only the changed template is committed, and Git shows what changed:
+
+![The Git diff of the changed template description](../../assets/screenshots/hp_ilo_change.png)
+
+## Make a change in Git
+
+Now the other direction. Edit a template in the repository, for example the vendor
+and version of `Linux by Zabbix agent`, and commit it to `main`:
+
+![The Git diff of the changed vendor and version](../../assets/screenshots/linux_change.png)
+
+Import the change into Zabbix with `pull`:
+
+:::caution
+A `pull` makes Zabbix match Git, so it also deletes templates that are not in the repository. Always start with a
+`push`, and use `--dry-run` before your first `pull`.
+:::
+
+```console wrap
+$ zabbixci pull -v --config config.yaml
+...
+2026-12-22 14:23:33  [INFO]: Zabbix state is out of sync, syncing
+2026-12-22 14:23:33  [INFO]: Created rollback branch rollback/main/20261222_142333_126319 from main
+2026-12-22 14:23:33  [INFO]: Detected change in template: Linux by Zabbix agent
+2026-12-22 14:23:33  [INFO]: Importing Linux by Zabbix agent, level 1
+2026-12-22 14:23:35  [INFO]: Imported 1 templates, deleted 0 templates
+```
+
+Zabbix now has the updated template:
+
+![The template list in Zabbix with the new vendor and version](../../assets/screenshots/zabbix_template_version.png)
+
+## Next steps
+
+- Learn [how it works](../how-it-works/), and which [other assets](../how-it-works/#supported-assets) you can synchronize
+- Limit what is synchronized with a [whitelist or blacklist](../guides/filtering/)
+- Promote templates [from development to production](../guides/branches/)
+- Run ZabbixCI automatically [in a pipeline](../guides/ci-cd/)

@@ -1,0 +1,60 @@
+---
+title: ZabbixCI
+description: Keep Zabbix templates, images, scripts and macros in Git, and synchronize them between Zabbix servers.
+template: splash
+editUrl: false
+lastUpdated: false
+hero:
+  title: Continuous integration for your Zabbix assets
+  tagline: ZabbixCI synchronizes templates, images, icon maps, scripts and global macros between Zabbix and a Git repository, in both directions.
+  image:
+    file: ../../assets/cogs.svg
+    alt: Three meshing cogs from the ZabbixCI logo
+  actions:
+    - text: Get started
+      link: ./getting-started/
+      icon: right-arrow
+    - text: How it works
+      link: ./how-it-works/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+```bash
+pip install zabbixci
+
+zabbixci push   # Zabbix → Git
+zabbixci pull   # Git → Zabbix
+```
+
+<CardGrid>
+  <Card title="Only what changed" icon="random">
+    Every run compares Zabbix with Git. Only new, changed and removed assets are
+    committed or imported.
+  </Card>
+  <Card title="Dry run" icon="magnifier">
+    Use `--dry-run` to see which changes a push or pull would make, before you
+    run it.
+  </Card>
+  <Card title="Deletion checks" icon="warning">
+    By default, templates that are still in use by hosts are not
+    deleted. Before an import, the current assets are saved to a rollback branch.
+  </Card>
+  <Card title="Runs anywhere" icon="rocket">
+    A command line tool and a container image, configured with arguments,
+    environment variables or a YAML file.
+  </Card>
+</CardGrid>
+
+## Find your way
+
+<CardGrid>
+  <LinkCard title="Getting started" description="Install ZabbixCI, push your templates to Git and import your first change." href="./getting-started/" />
+  <LinkCard title="Run it in CI/CD" description="Pipelines for GitHub Actions and GitLab CI." href="./guides/ci-cd/" />
+  <LinkCard title="Development to production" description="Promote templates between Zabbix servers with branches." href="./guides/branches/" />
+  <LinkCard title="Configuration reference" description="Every option, its default and what it does." href="./reference/configuration/" />
+</CardGrid>
+
+ZabbixCI is developed by [Retigra](https://github.com/retigra) and licensed under
+the AGPL-3.0. It has no affiliation with [Zabbix SIA](https://www.zabbix.com).
