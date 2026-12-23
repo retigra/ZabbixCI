@@ -75,7 +75,7 @@ class TestMovedTemplate(TemplateSyncTestCase):
         objects = [{"templateid": "1", "uuid": UUID, "hosts": "0", "templates": []}]
 
         imported, failed = self.handler.import_file_changes([new_file])
-        deleted = self.handler.delete_file_changes([old_file], objects)
+        deleted, _ = self.handler.delete_file_changes([old_file], objects)
         return imported, failed, deleted
 
     def test_other_version_is_not_deleted(self):
@@ -110,7 +110,7 @@ class TestMovedTemplate(TemplateSyncTestCase):
 
         self.handler.import_file_changes([])
         self.assertEqual(
-            self.handler.delete_file_changes([file], objects), ["Template"]
+            self.handler.delete_file_changes([file], objects), (["Template"], [])
         )
         self.zabbix.delete_templates.assert_called_once_with(["1"])
 

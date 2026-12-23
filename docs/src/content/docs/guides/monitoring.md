@@ -51,7 +51,7 @@ To report with a different user, set `trapper_zabbix_token`, or `trapper_zabbix_
 | Error message of a failed run | Yes | Yes |
 | Duration, version, and number of logged warnings and errors | Yes | Yes |
 | Files that were added, modified and deleted | Yes | |
-| Assets that were imported, deleted and failed to import, for each type | | Yes |
+| Assets that were imported, deleted, and failed to import or delete, for each type | | Yes |
 | [Logs](#logs) | Yes | Yes |
 
 A failed run has no numbers of files or assets, so these items keep their previous value.

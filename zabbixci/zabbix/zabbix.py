@@ -194,7 +194,7 @@ class Zabbix:
             "result"
         ]
 
-    def delete_templates(self, template_ids: list[int]):
+    def delete_templates(self, template_ids: list[str]):
         return self._delete("template.delete", template_ids)
 
     def get_images(self, search: list[str] | None = None):

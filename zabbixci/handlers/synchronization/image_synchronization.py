@@ -1,6 +1,7 @@
 import logging
 
 from zabbixci.assets.image import Image
+from zabbixci.handlers.synchronization.deletion import delete_assets
 from zabbixci.handlers.validation.image_validation import ImageValidationHandler
 from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix.zabbix import Zabbix
@@ -135,7 +136,7 @@ class ImageHandler(ImageValidationHandler):
         deleted_files: list[str],
         imported_image_names: list[str],
         image_objects: list[Image],
-    ):
+    ) -> tuple[list[str], list[str]]:
         """
         Delete images from Zabbix based on deleted files.
 
@@ -143,12 +144,12 @@ class ImageHandler(ImageValidationHandler):
         :param imported_image_names: List of imported image names
         :param image_objects: List of image objects from Zabbix needed for deletion in current Zabbix instance
 
-        :return: List of deleted image names
+        :return: Tuple of deleted image names and image names that Zabbix refused to delete
         """
         deletion_queue: list[str] = []
 
         if not self.settings.SYNC_ICONS and not self.settings.SYNC_BACKGROUNDS:
-            return []
+            return ([], [])
 
         # Check if deleted files are images and if they are imported, if not add to deletion queue
         for file in deleted_files:
@@ -173,20 +174,25 @@ class ImageHandler(ImageValidationHandler):
             deletion_queue.append(image.name)
             logger.info("Added %s to deletion queue", image.name)
 
-        # Delete images in deletion queue
+        failed_names: list[str] = []
+
         if deletion_queue:
-            image_ids = [
-                # Get image IDs from Zabbix
-                t.image_id
-                for t in list(
-                    filter(lambda dt: dt.name in deletion_queue, image_objects)
-                )
-                if t.image_id
-            ]
+            images = {
+                t.image_id: t.name
+                for t in image_objects
+                if t.name in deletion_queue and t.image_id
+            }
 
-            logger.info("Deleting %s images from Zabbix", len(image_ids))
+            logger.info("Deleting %s images from Zabbix", len(images))
 
-            if image_ids and not self.settings.DRY_RUN:
-                self._zabbix.delete_images(image_ids)
+            if not self.settings.DRY_RUN:
+                failed_names = [
+                    images[failed_id]
+                    for failed_id in delete_assets(
+                        self._zabbix.delete_images, images, "image"
+                    )
+                ]
 
-        return deletion_queue
+        deleted_names = [name for name in deletion_queue if name not in failed_names]
+
+        return (deleted_names, failed_names)

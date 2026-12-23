@@ -1,6 +1,7 @@
 import logging
 
 from zabbixci.assets.global_macro import GlobalMacro
+from zabbixci.handlers.synchronization.deletion import delete_assets
 from zabbixci.handlers.validation.global_macro_validation import (
     GlobalMacroValidationHandler,
 )
@@ -142,12 +143,14 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
         deleted_files: list[str],
         imported_macro_names: list[str],
         macro_objects: list[GlobalMacro],
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
         """
         Delete global macros from Zabbix based on deleted files.
+
+        :return: Tuple of deleted macro names and macro names that Zabbix refused to delete
         """
         if not self.settings.SYNC_GLOBAL_MACROS:
-            return []
+            return ([], [])
 
         deletion_queue: list[str] = []
 
@@ -169,16 +172,25 @@ class GlobalMacroHandler(GlobalMacroValidationHandler):
             deletion_queue.append(macro.name)
             logger.info("Added global macro %s to deletion queue", macro.name)
 
+        failed_names: list[str] = []
+
         if deletion_queue:
-            macro_ids = [
-                m.global_macro_id
-                for m in macro_objects
-                if m.name in deletion_queue and m.global_macro_id
-            ]
+            macros = {
+                int(t.global_macro_id): t.name
+                for t in macro_objects
+                if t.name in deletion_queue and t.global_macro_id
+            }
 
-            logger.info("Deleting %s global macro(s) from Zabbix", len(macro_ids))
+            logger.info("Deleting %s global macro(s) from Zabbix", len(macros))
 
-            if macro_ids and not self.settings.DRY_RUN:
-                self._zabbix.delete_global_macros([int(mid) for mid in macro_ids])
+            if not self.settings.DRY_RUN:
+                failed_names = [
+                    macros[failed_id]
+                    for failed_id in delete_assets(
+                        self._zabbix.delete_global_macros, macros, "global macro"
+                    )
+                ]
 
-        return deletion_queue
+        deleted_names = [name for name in deletion_queue if name not in failed_names]
+
+        return (deleted_names, failed_names)

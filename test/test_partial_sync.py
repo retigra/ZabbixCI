@@ -84,7 +84,7 @@ class TestPartialSync(unittest.TestCase):
 
         self.assertEqual(handler.icon_map_to_cache([]), [])
         self.assertEqual(handler.import_file_changes([file], [], []), ([], []))
-        self.assertEqual(handler.delete_file_changes([file], [], []), [])
+        self.assertEqual(handler.delete_file_changes([file], [], []), ([], []))
         self.assertEqual(zabbix.mock_calls, [])
 
     def test_icon_maps_with_icons(self):

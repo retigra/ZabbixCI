@@ -127,10 +127,12 @@ class TestTemplateDeletion(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def delete(self, deleted_files=None, template_objects=None) -> list[str]:
-        return self.handler.delete_file_changes(
+        deleted, failed = self.handler.delete_file_changes(
             DELETED_FILES if deleted_files is None else deleted_files,
             TEMPLATE_OBJECTS if template_objects is None else template_objects,
         )
+        self.assertEqual(failed, [])
+        return deleted
 
     def deleted_ids(self) -> list[str]:
         if not self.zabbix.delete_templates.called:
