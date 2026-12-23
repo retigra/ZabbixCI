@@ -1,6 +1,8 @@
 import logging
 import os
 import ssl
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from pygit2.enums import FileStatus, ResetMode
@@ -21,6 +23,21 @@ from zabbixci.handlers.synchronization.template_synchronization import TemplateH
 from zabbixci.results import AssetResult, PullResult, PushResult
 from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix import Zabbix, ZabbixConstants
+
+
+@contextmanager
+def ignore_login_environment() -> Generator[None]:
+    """
+    zabbix_utils adds credentials from the environment to the ones it is given, and
+    rejects the combination of a token and a user. The settings are leading.
+    """
+    keys = ("ZABBIX_TOKEN", "ZABBIX_USER", "ZABBIX_PASSWORD")
+    hidden = {key: os.environ.pop(key) for key in keys if key in os.environ}
+
+    try:
+        yield
+    finally:
+        os.environ.update(hidden)
 
 
 class ZabbixCI:
@@ -69,13 +86,15 @@ class ZabbixCI:
 
         if self.settings.ZABBIX_TOKEN:
             self.logger.debug("Using token for Zabbix authentication")
-            await self._zabbix.zapi.login(token=self.settings.ZABBIX_TOKEN)
+            with ignore_login_environment():
+                await self._zabbix.zapi.login(token=self.settings.ZABBIX_TOKEN)
         elif self.settings.ZABBIX_USER and self.settings.ZABBIX_PASSWORD:
             self.logger.debug("Using username and password for Zabbix authentication")
-            await self._zabbix.zapi.login(
-                user=self.settings.ZABBIX_USER,
-                password=self.settings.ZABBIX_PASSWORD,
-            )
+            with ignore_login_environment():
+                await self._zabbix.zapi.login(
+                    user=self.settings.ZABBIX_USER,
+                    password=self.settings.ZABBIX_PASSWORD,
+                )
 
         if self._zabbix.zapi.version < ZabbixConstants.MINIMAL_VERSION:
             self.logger.error(

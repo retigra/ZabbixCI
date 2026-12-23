@@ -554,6 +554,8 @@ def parse_cli(custom_args: list[str] | None = None):
         "ZABBIX_PASSWORD": "********",
         "ZABBIX_TOKEN": "********",
         "REMOTE": "********",
+        "GIT_PASSWORD": "********",
+        "GIT_KEYPASSPHRASE": "********",
     }
 
     logger.debug("Settings: %s", settings_debug)
