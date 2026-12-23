@@ -24,8 +24,8 @@ next `push`.
 
 With `create_template_groups` enabled, which is the default, missing template groups are
 created before the import, including every parent group. For `Templates/Network/Cisco`,
-ZabbixCI creates `Templates`, `Templates/Network` and `Templates/Network/Cisco`. This
-requires a Super admin user.
+ZabbixCI creates `Templates`, `Templates/Network` and `Templates/Network/Cisco`. This also
+applies to groups of the template outside the root group. It requires a Super admin user.
 
 ## Linked templates
 

@@ -49,14 +49,23 @@ class Zabbix:
         # zabbix_utils only types params as a dict, but the Zabbix API accepts arrays
         return self.zapi.send_sync_request(method, ids)["result"]  # ty: ignore[invalid-argument-type]
 
-    def get_template_group(self, template_group_names: list[str]) -> list[dict]:
-        names = template_group_names + [f"{name}/*" for name in template_group_names]
+    def get_template_group(
+        self, template_group_names: list[str] | None = None
+    ) -> list[dict]:
+        """
+        Get the given template groups including their subgroups, or all groups
+        """
+        params: dict = {}
 
-        params = {
-            "search": {"name": names},
-            "searchByAny": True,
-            "searchWildcardsEnabled": True,
-        }
+        if template_group_names is not None:
+            params = {
+                "search": {
+                    "name": template_group_names
+                    + [f"{name}/*" for name in template_group_names]
+                },
+                "searchByAny": True,
+                "searchWildcardsEnabled": True,
+            }
 
         if self.api_version < ZabbixConstants.TEMPLATE_GROUP_API_VERSION_THRESHOLD:
             return self.zapi.send_sync_request("hostgroup.get", params)["result"]
