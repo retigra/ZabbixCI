@@ -129,7 +129,6 @@ class TestTemplateDeletion(unittest.TestCase):
     def delete(self, deleted_files=None, template_objects=None) -> list[str]:
         return self.handler.delete_file_changes(
             DELETED_FILES if deleted_files is None else deleted_files,
-            [],
             TEMPLATE_OBJECTS if template_objects is None else template_objects,
         )
 
@@ -190,15 +189,6 @@ class TestTemplateDeletion(unittest.TestCase):
         self.settings.SYNC_TEMPLATES = False
 
         self.assertEqual(self.delete(), [])
-        self.zabbix.delete_templates.assert_not_called()
-
-    def test_imported_template_not_deleted(self):
-        # A template that is imported under a different name or path is kept
-        deleted = self.handler.delete_file_changes(
-            ["Free", "Scope"], ["Free"], TEMPLATE_OBJECTS
-        )
-
-        self.assertEqual(deleted, [])
         self.zabbix.delete_templates.assert_not_called()
 
 

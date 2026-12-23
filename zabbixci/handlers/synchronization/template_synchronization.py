@@ -1,17 +1,44 @@
 import asyncio
 import logging
+from http import HTTPStatus
 from io import StringIO
 
+from aiohttp import ClientError, ClientResponseError
 from ruamel.yaml import YAML
+from tenacity import (
+    AsyncRetrying,
+    RetryCallState,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+)
 from zabbix_utils import APIRequestError, ProcessingError
 
 from zabbixci.assets.template import Template
+from zabbixci.exceptions import ZabbixError
 from zabbixci.handlers.validation.template_validation import TemplateValidationHandler
 from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix.zabbix import Zabbix
 
 logger = logging.getLogger(__name__)
 yaml = YAML()
+
+EXPORT_ATTEMPTS = 5
+EXPORT_WAIT = wait_exponential(max=10)
+
+
+def is_temporary_error(error: BaseException) -> bool:
+    """
+    Check if a failed export can succeed when it is tried again. Errors returned by the
+    Zabbix API are permanent, zabbix_utils also closes the session after them.
+    """
+    if isinstance(error, ClientResponseError):
+        return (
+            error.status == HTTPStatus.TOO_MANY_REQUESTS
+            or error.status >= HTTPStatus.INTERNAL_SERVER_ERROR
+        )
+
+    return isinstance(error, (ClientError, TimeoutError))
 
 
 class TemplateHandler(TemplateValidationHandler):
@@ -23,11 +50,14 @@ class TemplateHandler(TemplateValidationHandler):
 
     _zabbix: Zabbix
     _existing_template_groups: list[str]
+    # UUIDs of the changed templates in Git, imported or not
+    _git_template_ids: set[str]
 
     def __init__(self, zabbix: Zabbix, settings: ApplicationSettings):
         super().__init__(settings)
 
         self._zabbix = zabbix
+        self._git_template_ids = set()
 
         if self.settings.CREATE_TEMPLATE_GROUPS:
             # Fetch all groups, not only those in the root group. Every group of a template
@@ -36,35 +66,58 @@ class TemplateHandler(TemplateValidationHandler):
                 t["name"] for t in self._zabbix.get_template_group()
             ]
 
+    async def _export_template(self, template: dict) -> str:
+        """
+        Export a single template as YAML, temporary connection problems are retried
+        """
+
+        def log_retry(state: RetryCallState):
+            error = state.outcome.exception() if state.outcome else None
+            logger.warning(
+                "Error exporting template %s, trying again in %d seconds: %s",
+                template["host"],
+                state.upcoming_sleep,
+                str(error) or repr(error),
+            )
+
+        try:
+            async for attempt in AsyncRetrying(
+                retry=retry_if_exception(is_temporary_error),
+                stop=stop_after_attempt(EXPORT_ATTEMPTS),
+                wait=EXPORT_WAIT,
+                before_sleep=log_retry,
+                reraise=True,
+            ):
+                with attempt:
+                    response = await self._zabbix.export_template_async(
+                        [template["templateid"]]
+                    )
+        except (APIRequestError, ProcessingError, ClientError, TimeoutError) as e:
+            # Continuing would make it look like the template was deleted from Zabbix
+            raise ZabbixError(
+                f"Could not export template {template['host']}: {str(e) or repr(e)}"
+            ) from e
+
+        return response["result"]
+
     async def zabbix_export(self, templates: list[dict]):
         batches = [
             templates[i : i + self.settings.BATCH_SIZE]
             for i in range(0, len(templates), self.settings.BATCH_SIZE)
         ]
 
-        failed_exports = []
-
         for batch_index, batch in enumerate(batches):
             logger.info("Processing batch %d/%d", batch_index + 1, len(batches))
-            coros = []
-            for t in batch:
-                coros.append(self._zabbix.export_template_async([t["templateid"]]))
+            exports = await asyncio.gather(*(self._export_template(t) for t in batch))
 
-            responses = await asyncio.gather(*coros, return_exceptions=True)
-
-            for index, response in enumerate(responses):
-                if isinstance(response, BaseException):
-                    logger.warning("Error exporting template: %s", response)
-
-                    # Retry the export
-                    failed_exports.append(batch[index])
-                    continue
-
-                export_yaml = yaml.load(StringIO(response["result"]))
+            for template, export in zip(batch, exports, strict=True):
+                export_yaml = yaml.load(StringIO(export))
 
                 if "templates" not in export_yaml["zabbix_export"]:
-                    logger.info("No templates found in Zabbix")
-                    return
+                    logger.warning(
+                        "Template %s no longer exists in Zabbix", template["host"]
+                    )
+                    continue
 
                 zabbix_template = Template.from_zabbix(
                     export_yaml["zabbix_export"], self.settings
@@ -75,14 +128,6 @@ class TemplateHandler(TemplateValidationHandler):
 
                 zabbix_template.save()
                 logger.info("Exported Zabbix template: %s", zabbix_template.name)
-
-        if failed_exports:
-            logger.warning(
-                "Failed to export %d %s, retrying",
-                len(failed_exports),
-                "templates" if (len(failed_exports) > 1) else "template",
-            )
-            await self.zabbix_export(failed_exports)
 
     async def templates_to_cache(self) -> list[dict]:
         """
@@ -178,8 +223,10 @@ class TemplateHandler(TemplateValidationHandler):
             template = Template.open(file, self.settings)
 
             if not template or not template.is_template:
-                logger.warning("Could load file %s as a template", file)
+                logger.warning("Could not load file %s as a template", file)
                 continue
+
+            self._git_template_ids.update(template.template_ids)
 
             if not self.object_validation(template):
                 continue
@@ -239,14 +286,13 @@ class TemplateHandler(TemplateValidationHandler):
     def delete_file_changes(
         self,
         deleted_files: list[str],
-        imported_template_ids: list[str],
         template_objects: list[dict],
     ):
         """
-        Delete templates from Zabbix based on deleted files.
+        Delete templates from Zabbix based on deleted files. Templates that are still in
+        Git are kept, so changed files must be imported first.
 
         :param deleted_files: List of deleted files
-        :param imported_template_ids: List of imported template UUIDs
         :param template_objects: List of template objects from Zabbix needed for deletion in current Zabbix instance
 
         :return: List of deleted template names
@@ -256,7 +302,7 @@ class TemplateHandler(TemplateValidationHandler):
 
         deletion_queue: list[Template] = []
 
-        # Check if deleted files are templates and if they are imported, if not add to deletion queue
+        # Check if deleted files are templates and if they are still in Git, if not add to deletion queue
         for file in deleted_files:
             if not self.read_validation(file):
                 continue
@@ -270,9 +316,9 @@ class TemplateHandler(TemplateValidationHandler):
             if not self.object_validation(template):
                 continue
 
-            if template.uuid in imported_template_ids:
+            if template.uuid in self._git_template_ids:
                 logger.debug(
-                    "Template %s is being imported under a different name or path, skipping deletion",
+                    "Template %s is still in Git under a different name or path, skipping deletion",
                     template.name,
                 )
                 continue

@@ -416,9 +416,7 @@ class ZabbixCI:
         result = PullResult(dry_run=self.settings.DRY_RUN)
 
         imported, failed = template_handler.import_file_changes(changed_files)
-        deleted = template_handler.delete_file_changes(
-            deleted_files, [*imported, *failed], template_objects
-        )
+        deleted = template_handler.delete_file_changes(deleted_files, template_objects)
         result.templates = AssetResult(imported, deleted, failed)
 
         imported, failed = image_handler.import_file_changes(
