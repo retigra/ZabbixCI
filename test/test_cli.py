@@ -1,14 +1,14 @@
 from unittest import TestCase
 
 from zabbixci.cli import read_args
-from zabbixci.settings import Settings
+from zabbixci.settings import ApplicationSettings
 
 # Setting keys that are not available as CLI arguments
 IGNORED_KEYS_CLI = ["ZABBIX_KWARGS", "GIT_KWARGS", "ACTION"]
 
 
 def check_cli_arg(
-    key: str, value, test_value: str
+    settings: ApplicationSettings, key: str, value, test_value: str
 ) -> tuple[str | None, int | str | bool] | None:
     if not key.isupper() or key.startswith("_") or key in IGNORED_KEYS_CLI:
         return None
@@ -25,10 +25,7 @@ def check_cli_arg(
             None,
             test_value == "true",
         )
-    elif isinstance(value, int):
-        arguments.append(f"--{key.lower().replace('_', '-')}")
-        expected_value = (test_value, test_value)
-    elif isinstance(value, str) or not value:
+    elif isinstance(value, (int, str)) or not value:
         arguments.append(f"--{key.lower().replace('_', '-')}")
         expected_value = (test_value, test_value)
     if expected_value[0]:
@@ -43,48 +40,44 @@ def check_cli_arg(
         parsed_args = vars(args)
     except SystemExit:
         print(f"Failed for: {arguments}")  # noqa: T201
+        return None
 
     # Update settings
     for dkey, dvalue in parsed_args.items():
         if dvalue is not None:
-            setattr(Settings, dkey.upper(), dvalue)
+            setattr(settings, dkey.upper(), dvalue)
 
     return expected_value
 
 
 class TestCLI(TestCase):
+    settings: ApplicationSettings
+
     def setUp(self):
-        self.settings_backup = Settings.__dict__.copy()
+        self.settings = ApplicationSettings()
 
     def test_cli_0(self) -> None:
-        items = dict(Settings.__dict__).items()
+        items = dict(self.settings.__dict__).items()
         for key, value in items:
-            expected_value = check_cli_arg(key, value, "true")
+            expected_value = check_cli_arg(self.settings, key, value, "true")
 
             if not expected_value:
                 continue
 
             # Test if setting is updated
             self.assertEqual(
-                Settings.__dict__[key], expected_value[1], f"Failed for {key}"
+                self.settings.__dict__[key], expected_value[1], f"Failed for {key}"
             )
 
     def test_cli_1(self) -> None:
-        items = dict(Settings.__dict__).items()
+        items = dict(self.settings.__dict__).items()
         for key, value in items:
-            expected_value = check_cli_arg(key, value, "false")
+            expected_value = check_cli_arg(self.settings, key, value, "false")
 
             if not expected_value:
                 continue
 
             # Test if setting is updated
             self.assertEqual(
-                Settings.__dict__[key], expected_value[1], f"Failed for {key}"
+                self.settings.__dict__[key], expected_value[1], f"Failed for {key}"
             )
-
-    def tearDown(self):
-        # Restore settings
-        for key, value in self.settings_backup.items():
-            if not key.isupper() or key.startswith("_") or key == "ACTION":
-                continue
-            setattr(Settings, key, value)

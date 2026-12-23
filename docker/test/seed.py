@@ -25,17 +25,18 @@ import time
 import zlib
 from base64 import b64encode
 from os import path
+from typing import Any
 
 import pygit2
 from zabbix_utils import ZabbixAPI
 
 from zabbixci import ZabbixCI
 from zabbixci.cache.cache import Cache
-from zabbixci.settings import Settings
+from zabbixci.settings import ApplicationSettings
 
 logger = logging.getLogger("seed")
 
-TOKEN_NAME = "zabbixci-tests"
+TOKEN_NAME = "zabbixci-tests"  # noqa: S105
 IMAGE_NAME = "retigra_(200)"
 ICON_MAP_NAME = "Cloud_Naming"
 
@@ -72,6 +73,14 @@ def png(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
     )
 
 
+def call(api: ZabbixAPI, method: str, params: dict | list) -> Any:
+    """
+    Call the Zabbix API and return the result
+    """
+    # zabbix_utils only types params as a dict, but the Zabbix API accepts arrays
+    return api.send_api_request(method, params)["result"]  # ty: ignore[invalid-argument-type]
+
+
 def wait_for_api(url: str, user: str, password: str, timeout: int) -> ZabbixAPI:
     """
     Login to Zabbix, retrying until the frontend and database are ready
@@ -94,59 +103,73 @@ def wait_for_api(url: str, user: str, password: str, timeout: int) -> ZabbixAPI:
 
 
 def create_token(api: ZabbixAPI, user: str) -> str:
-    for token in api.token.get(filter={"name": TOKEN_NAME}):
-        api.token.delete(token["tokenid"])
+    for token in call(api, "token.get", {"filter": {"name": TOKEN_NAME}}):
+        call(api, "token.delete", [token["tokenid"]])
 
-    userid = api.user.get(filter={"username": user})[0]["userid"]
-    tokenid = api.token.create(name=TOKEN_NAME, userid=userid)["tokenids"][0]
+    userid = call(api, "user.get", {"filter": {"username": user}})[0]["userid"]
+    tokenid = call(api, "token.create", {"name": TOKEN_NAME, "userid": userid})[
+        "tokenids"
+    ][0]
 
-    return api.token.generate(tokenid)[0]["token"]
+    return call(api, "token.generate", [tokenid])[0]["token"]
 
 
 def create_fixtures(api: ZabbixAPI):
     # Every push and pull parses all templates in the cache, keeping all
     # default templates would make the test suite take hours
-    templates = api.template.get(output=["templateid", "host"])
+    templates = call(api, "template.get", {"output": ["templateid", "host"]})
     remove = [t["templateid"] for t in templates if t["host"] not in KEEP_TEMPLATES]
 
     if remove:
-        api.template.delete(*remove)
+        call(api, "template.delete", remove)
         logger.info("Removed %s templates", len(remove))
 
-    if not api.image.get(filter={"name": IMAGE_NAME}):
-        api.image.create(
-            name=IMAGE_NAME,
-            imagetype=1,
-            image=b64encode(png(200, 200, (0, 94, 184))).decode(),
+    if not call(api, "image.get", {"filter": {"name": IMAGE_NAME}}):
+        call(
+            api,
+            "image.create",
+            {
+                "name": IMAGE_NAME,
+                "imagetype": 1,
+                "image": b64encode(png(200, 200, (0, 94, 184))).decode(),
+            },
         )
         logger.info("Created image %s", IMAGE_NAME)
 
-    if not api.iconmap.get(filter={"name": ICON_MAP_NAME}):
+    if not call(api, "iconmap.get", {"filter": {"name": ICON_MAP_NAME}}):
         # Icons in use by an icon map can not be deleted, so these must not be
         # icons that the image tests delete
         icons = {
             image["name"]: image["imageid"]
-            for image in api.image.get(
-                output=["imageid", "name"],
-                filter={"name": ["Cloud_(24)", "Cloud_(48)"]},
+            for image in call(
+                api,
+                "image.get",
+                {
+                    "output": ["imageid", "name"],
+                    "filter": {"name": ["Cloud_(24)", "Cloud_(48)"]},
+                },
             )
         }
 
-        api.iconmap.create(
-            name=ICON_MAP_NAME,
-            default_iconid=icons["Cloud_(24)"],
-            mappings=[
-                {
-                    "inventory_link": 1,
-                    "expression": "cloud",
-                    "iconid": icons["Cloud_(48)"],
-                }
-            ],
+        call(
+            api,
+            "iconmap.create",
+            {
+                "name": ICON_MAP_NAME,
+                "default_iconid": icons["Cloud_(24)"],
+                "mappings": [
+                    {
+                        "inventory_link": 1,
+                        "expression": "cloud",
+                        "iconid": icons["Cloud_(48)"],
+                    }
+                ],
+            },
         )
         logger.info("Created icon map %s", ICON_MAP_NAME)
 
 
-def create_remote(remote: str):
+def create_remote(remote: str, settings: ApplicationSettings):
     """
     Create an empty bare repository with an initial commit on main
     """
@@ -154,7 +177,7 @@ def create_remote(remote: str):
         shutil.rmtree(remote)
 
     repository = pygit2.init_repository(remote, bare=True, initial_head="main")
-    author = pygit2.Signature(Settings.GIT_AUTHOR_NAME, Settings.GIT_AUTHOR_EMAIL)
+    author = pygit2.Signature(settings.GIT_AUTHOR_NAME, settings.GIT_AUTHOR_EMAIL)
     tree = repository.TreeBuilder().write()
     repository.create_commit(
         "refs/heads/main", author, author, "Initial commit", tree, []
@@ -165,21 +188,23 @@ async def push_state(url: str, token: str, remote: str):
     """
     Push the complete Zabbix state to main using ZabbixCI itself
     """
-    Settings.ZABBIX_URL = url
-    Settings.ZABBIX_TOKEN = token
-    Settings.REMOTE = remote
-    Settings.CACHE_PATH = path.join(tempfile.gettempdir(), "zabbixci-seed")
-    Settings.SKIP_VERSION_CHECK = True
-    Settings.SYNC_TEMPLATES = True
-    Settings.SYNC_ICONS = True
-    Settings.SYNC_BACKGROUNDS = True
-    Settings.SYNC_ICON_MAPS = True
+    settings = ApplicationSettings()
+    settings.ZABBIX_URL = url
+    settings.ZABBIX_TOKEN = token
+    settings.REMOTE = remote
+    settings.CACHE_PATH = path.join(tempfile.gettempdir(), "zabbixci-seed")
+    settings.SKIP_VERSION_CHECK = True
+    settings.SYNC_TEMPLATES = True
+    settings.SYNC_ICONS = True
+    settings.SYNC_BACKGROUNDS = True
+    settings.SYNC_ICON_MAPS = True
+    settings.SYNC_SCRIPTS = True
 
     # The cache is cloned from the remote, it must not exist yet
-    shutil.rmtree(Settings.CACHE_PATH, ignore_errors=True)
-    Cache(Settings.CACHE_PATH)
+    shutil.rmtree(settings.CACHE_PATH, ignore_errors=True)
+    Cache(settings.CACHE_PATH)
 
-    zci = ZabbixCI()
+    zci = ZabbixCI(settings)
     zci.create_git()
     await zci.create_zabbix()
 
@@ -187,7 +212,7 @@ async def push_state(url: str, token: str, remote: str):
         await zci.push()
     finally:
         await zci._zabbix.zapi.logout()
-        shutil.rmtree(Settings.CACHE_PATH, ignore_errors=True)
+        shutil.rmtree(settings.CACHE_PATH, ignore_errors=True)
 
 
 def main():
@@ -215,11 +240,13 @@ def main():
     api.logout()
 
     remote = path.abspath(args.remote)
-    create_remote(remote)
+    create_remote(remote, ApplicationSettings())
     asyncio.run(push_state(args.zabbix_url, token, remote))
 
     repository = pygit2.Repository(remote)
-    repository.branches.local.create("test", repository.revparse_single("main"))
+    repository.branches.local.create(
+        "test", repository.revparse_single("main").peel(pygit2.Commit)
+    )
     logger.info("Created git remote %s", remote)
 
     print(f"ZABBIX_URL={args.zabbix_url}")  # noqa: T201

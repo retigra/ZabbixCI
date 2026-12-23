@@ -27,6 +27,10 @@ class ImagemagickHandler:
 
         image.format = format
 
+        # ImageMagick stores timestamps by default, which would make every generated
+        # image a change in git
+        image.options["png:exclude-chunks"] = "date,time"
+
         # Resize image
         image.resize(width=size, height=int(height * scale))
 
@@ -46,7 +50,8 @@ class ImagemagickHandler:
 
         :param image_path: Path to the image
         """
-        from wand.image import Image  # type: ignore
+        # Local import because of optional dependency
+        from wand.image import Image  # noqa: PLC0415
 
         files: list[str] = []
 

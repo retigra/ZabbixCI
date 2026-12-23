@@ -1,0 +1,112 @@
+/*
+  ZabbixCI theme, all brand colours are taken from logo.png:
+  red plate, orange cog, gold teeth and the three stripes behind the cogs.
+*/
+:root {
+  --zci-red: #d40000;
+  --zci-ember: #f34f29;
+  --zci-bronze: #af7100;
+  --zci-gold: #f6d866;
+  --zci-gold-text: var(--zci-gold);
+
+  --zci-font-display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  --sl-font: 'Source Sans 3 Variable';
+  --sl-text-body: 1.0625rem;
+  --sl-line-height: 1.65;
+  --sl-nav-height: 4rem;
+
+  /* Asides: note gold, tip green, caution orange, danger red */
+  --sl-hue-blue: 44;
+  --sl-hue-purple: 145;
+  --sl-hue-orange: 18;
+  --sl-hue-red: 0;
+
+  --sl-color-accent-low: #3d2c08;
+  --sl-color-accent: #b98a1f;
+  --sl-color-accent-high: #f3d26b;
+
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #f3ece8;
+  --sl-color-gray-2: #cfc4be;
+  --sl-color-gray-3: #a0928b;
+  --sl-color-gray-4: #6b5d56;
+  --sl-color-gray-5: #3d322d;
+  --sl-color-gray-6: #251d1a;
+  --sl-color-black: #171210;
+}
+
+:root[data-theme='light'] {
+  --zci-gold-text: #8f5c00;
+
+  --sl-color-accent-low: #fde3dc;
+  --sl-color-accent: #c40000;
+  --sl-color-accent-high: #7d0000;
+
+  --sl-color-white: #1b1412;
+  --sl-color-gray-1: #2b211e;
+  --sl-color-gray-2: #3f332f;
+  --sl-color-gray-3: #665750;
+  --sl-color-gray-4: #95867f;
+  --sl-color-gray-5: #cfc4be;
+  --sl-color-gray-6: #f1ebe8;
+  --sl-color-gray-7: #f9f6f4;
+  --sl-color-black: #ffffff;
+}
+
+h1,
+h2,
+h3,
+h4,
+.sl-markdown-content :is(h1, h2, h3, h4),
+.hero h1 {
+  font-family: var(--zci-font-display);
+  font-weight: 600;
+}
+
+/* The three stripes from the logo, along the bottom of the header */
+.page > header::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 8px;
+  background:
+    linear-gradient(90deg, var(--zci-red), var(--zci-ember)) 0 0 / 100% 2px no-repeat,
+    linear-gradient(var(--zci-bronze), var(--zci-bronze)) 0 3px / 100% 2px no-repeat,
+    linear-gradient(90deg, var(--zci-ember), var(--zci-red)) 0 6px / 100% 2px no-repeat;
+}
+
+.page > header {
+  border-bottom: 0;
+  padding-bottom: calc(var(--sl-nav-pad-y) + 4px);
+}
+
+.sl-link-button.primary {
+  background: var(--zci-red);
+  border-color: var(--zci-red);
+  color: #fff;
+}
+
+.sl-link-button.primary:hover {
+  background: #b00000;
+  color: #fff;
+}
+
+/* Keep option names on one line, unless that pushes the other columns off a small screen */
+@media (min-width: 50rem) {
+  .sl-markdown-content td > code {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 49.99rem) {
+  .sl-markdown-content :is(th, td) {
+    padding-inline: 0 0.6rem;
+  }
+
+  .sl-markdown-content td > code {
+    padding-inline: 0.2em;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+}

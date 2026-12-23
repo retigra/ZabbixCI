@@ -1,18 +1,22 @@
+# PYTHON_ARGCOMPLETE_OK
 import argparse
 import asyncio
 import logging
+from collections.abc import Iterable
 from sys import argv, exit, version_info
-from typing import Sequence
+
+import argcomplete
+from zabbix_utils import APINotSupported
 
 from zabbixci._version import __version__
 from zabbixci.cache.cache import Cache
 from zabbixci.cache.cleanup import Cleanup
 from zabbixci.exceptions import BaseZabbixCIError
 from zabbixci.logging import CustomFormatter, StatusCodeHandler
-from zabbixci.settings import Settings
+from zabbixci.middleware import Middleware, TrapperMiddleware, apply_middleware
+from zabbixci.results import RunResult
+from zabbixci.settings import ApplicationSettings, ZabbixCISettings
 from zabbixci.zabbixci import ZabbixCI
-
-from zabbix_utils import APINotSupported
 
 logger = logging.getLogger(__name__)
 
@@ -39,18 +43,19 @@ class CustomArgumentParser(argparse.ArgumentParser):
     Customized ArgumentParser with supporting code to calculate the explicit arguments, and parse them for boolean values when they are set explicitly (key=value)
     """
 
-    explicit_arguments: list[str] = []
+    explicit_arguments: list[str]
 
-    def parse_args(self, args: Sequence[str] | None = None, namespace=None):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.explicit_arguments = []
+
+    def parse_args(self, args: Iterable[str] | None = None, namespace=None):
         """
         Default parse_args method, but with the ability to set explicit arguments to `true` when they are set without a value
         """
         argument_list: list[str] = []
 
-        if args is None:
-            argument_list = argv[1:]
-        else:
-            argument_list = list(args)
+        argument_list = argv[1:] if args is None else list(args)
 
         for i, arg in enumerate(argument_list):
             if arg in self.explicit_arguments:
@@ -139,6 +144,14 @@ def read_args(args: list[str] | None = None):
         help="The path in the git repository, used to store the icon maps",
     )
     zabbixci_group.add_argument(
+        "--script-prefix-path",
+        help="The path in the git repository, used to store the scripts",
+    )
+    zabbixci_group.add_argument(
+        "--global-macro-prefix-path",
+        help="The path in the git repository, used to store the global macros",
+    )
+    zabbixci_group.add_argument(
         "--template-whitelist",
         help="Comma separated list of templates to include",
     )
@@ -161,6 +174,36 @@ def read_args(args: list[str] | None = None):
     zabbixci_group.add_argument(
         "--icon-map-blacklist",
         help="Comma separated list of icon maps to exclude",
+    )
+    zabbixci_group.add_argument(
+        "--script-whitelist",
+        help="Comma separated list of scripts to include",
+    )
+    zabbixci_group.add_argument(
+        "--script-blacklist",
+        help="Comma separated list of scripts to exclude",
+    )
+    zabbixci_group.add_argument(
+        "--global-macro-whitelist",
+        help="Comma separated list of global macros to include",
+    )
+    zabbixci_group.add_argument(
+        "--global-macro-blacklist",
+        help="Comma separated list of global macros to exclude",
+    )
+    zabbixci_group.add_argument(
+        "--script-without-usrgrp",
+        help="Comma separated list of scripts to include without user group",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
+        "--script-default-usrgrp",
+        help="Default user group for scripts",
+        default=None,
     )
     zabbixci_group.add_argument(
         "--cache-path",
@@ -227,12 +270,75 @@ def read_args(args: list[str] | None = None):
         explicit=True,
     )
     zabbixci_group.add_argument(
+        "--sync-scripts",
+        help="Synchronize scripts between Zabbix and git",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
+        "--sync-global-macros",
+        help="Synchronize global macros between Zabbix and git",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
+        "--sync-secret-global-macros",
+        help="Include secret global macros, their values are never exported",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
         "--icon-sizes",
         help="Comma separated list of icon sizes to generate",
     )
     zabbixci_group.add_argument(
         "--background-sizes",
         help="Comma separated list of background sizes to generate",
+    )
+    zabbixci_group.add_argument(
+        "--create-template-groups",
+        help="Create template group tree if it does not exist",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
+        "--create-rollback-branch",
+        help="Create a rollback branch before pulling changes into Zabbix",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
+        "--push-rollback-branch",
+        help="Push the rollback branches to the remote repository",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_group.add_argument(
+        "--linked-template-deletion",
+        help="Enable deletion of templates that have linked hosts",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
     )
 
     zabbix_group = method_parser.add_argument_group("Zabbix")
@@ -304,6 +410,42 @@ def read_args(args: list[str] | None = None):
         help="Git commit message",
     )
 
+    # Reporting
+    trapper_group = method_parser.add_argument_group("Zabbix trapper")
+    trapper_group.add_argument(
+        "--trapper",
+        help="Report the outcome and logs of push and pull to Zabbix trapper items, requires Zabbix 7.0+",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    trapper_group.add_argument(
+        "--trapper-host",
+        help="Technical name of the Zabbix host linked to the ZabbixCI template, defaults to ZabbixCI",
+    )
+    trapper_group.add_argument(
+        "--trapper-log-level",
+        help="Minimum level of the logs to report (DEBUG, INFO, WARNING or ERROR), defaults to WARNING",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-url",
+        help="URL of the Zabbix server to report to, defaults to the synchronized Zabbix server",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-user",
+        help="Zabbix user for reporting",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-password",
+        help="Zabbix password for reporting",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-token",
+        help="Zabbix API token for reporting",
+    )
+
     zabbixci_advanced_group = method_parser.add_argument_group("ZabbixCI advanced")
 
     # ZabbixCI advanced
@@ -343,10 +485,20 @@ def read_args(args: list[str] | None = None):
     zabbixci_advanced_group.add_argument(
         "--batch-size",
         help="Batch size for Zabbix API export requests",
+        type=int,
     )
     zabbixci_advanced_group.add_argument(
         "--ignore-template-version",
         help="Ignore template versions on import, useful for initial import",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    zabbixci_advanced_group.add_argument(
+        "--out-of-scope-linked-template-deletion",
+        help="Enable deletion of templates that are linked to templates outside the ZabbixCI scope",
         const=True,
         default=None,
         type=str2bool,
@@ -385,6 +537,8 @@ def read_args(args: list[str] | None = None):
         explicit=True,
     )
 
+    argcomplete.autocomplete(method_parser)
+
     return method_parser.parse_args(args)
 
 
@@ -394,23 +548,24 @@ def parse_cli(custom_args: list[str] | None = None):
 
     param custom_args: Custom arguments to parse instead of reading from the command line
     """
-    Settings.from_env()
+    settings = ZabbixCISettings()
+    settings.from_env()
 
     args = read_args(custom_args)
     arguments = vars(args)
 
     if args.config:
-        Settings.read_config(args.config)
+        settings.read_config(args.config)
 
     for key, value in arguments.items():
         if value is not None:
-            setattr(Settings, key.upper(), value)
+            setattr(settings, key.upper(), value)
 
     global_level = (
         logging.DEBUG
-        if Settings.DEBUG_ALL
+        if settings.DEBUG_ALL
         else logging.INFO
-        if Settings.VERBOSE
+        if settings.VERBOSE
         else logging.WARN
     )
 
@@ -423,39 +578,76 @@ def parse_cli(custom_args: list[str] | None = None):
         handlers=[ch],
     )
 
-    zabbixci_logger = logging.getLogger("zabbixci")
-    zabbixci_logger.setLevel(
+    zabbixci_level = (
         logging.DEBUG
-        if Settings.DEBUG or Settings.DEBUG_ALL
+        if settings.DEBUG or settings.DEBUG_ALL
         else logging.INFO
-        if Settings.VERBOSE
+        if settings.VERBOSE
         else logging.WARN
     )
 
+    zabbixci_logger = logging.getLogger("zabbixci")
+    zabbixci_logger.setLevel(zabbixci_level)
+
+    # Middleware can lower the level of the logger, keep that out of the console
+    ch.setLevel(zabbixci_level)
+
     settings_debug = {
-        **Settings.__dict__,
+        **settings.__dict__,
         "ZABBIX_PASSWORD": "********",
         "ZABBIX_TOKEN": "********",
         "REMOTE": "********",
+        "GIT_PASSWORD": "********",
+        "GIT_KEYPASSPHRASE": "********",
+        "TRAPPER_ZABBIX_PASSWORD": "********",
+        "TRAPPER_ZABBIX_TOKEN": "********",
     }
 
     logger.debug("Settings: %s", settings_debug)
 
-    Cache(Settings.CACHE_PATH)
+    Cache(settings.CACHE_PATH)
 
     if args.action == "clearcache":
-        Cleanup.cleanup_cache(full=True)
+        Cleanup.cleanup_cache(settings, full=True)
     else:
-        asyncio.run(run_zabbixci(args.action))
+        zabbixci = ZabbixCI(settings)
+        asyncio.run(run_zabbixci(zabbixci, args.action))
 
 
-async def run_zabbixci(action: str):
-    zabbixci = ZabbixCI()
+def create_middlewares(settings: ApplicationSettings) -> list[Middleware]:
+    """
+    Create the middlewares that are enabled in the settings
+    """
+    middlewares: list[Middleware] = []
 
+    if settings.TRAPPER:
+        middlewares.append(TrapperMiddleware(settings))
+
+    return middlewares
+
+
+async def synchronize(zabbixci: ZabbixCI, action: str) -> RunResult:
+    """
+    Run push or pull, including the setup of the connections
+    """
+    zabbixci.create_git()
+    await zabbixci.create_zabbix()
+
+    return await (zabbixci.push() if action == "push" else zabbixci.pull())
+
+
+async def run_zabbixci(zabbixci: ZabbixCI, action: str):
     status_handler = StatusCodeHandler()
     logging.getLogger().addHandler(status_handler)
 
     exit_code = 0
+
+    async def run() -> RunResult:
+        try:
+            return await synchronize(zabbixci, action)
+        finally:
+            # Errors in middleware do not affect the status of the run
+            logging.getLogger().removeHandler(status_handler)
 
     try:
         if action == "version":
@@ -464,10 +656,10 @@ async def run_zabbixci(action: str):
                 await zabbixci.create_zabbix()
             except APINotSupported as e:
                 print(f"Zabbix API version not supported by zabbix_utils: {e}")  # noqa: T201
-            except Exception:
+            except Exception:  # noqa: S110
                 pass
 
-            if zabbixci._zabbix:
+            if hasattr(zabbixci, "_zabbix"):
                 zapi_version = str(zabbixci._zabbix.zapi.version)
 
             print(f"ZabbixCI version {__version__}")  # noqa: T201
@@ -476,15 +668,8 @@ async def run_zabbixci(action: str):
                 f"Python version {version_info.major}.{version_info.minor}.{version_info.micro}"
             )
 
-        elif action == "push":
-            zabbixci.create_git()
-            await zabbixci.create_zabbix()
-            await zabbixci.push()
-
-        elif action == "pull":
-            zabbixci.create_git()
-            await zabbixci.create_zabbix()
-            await zabbixci.pull()
+        elif action in ("push", "pull"):
+            await apply_middleware(action, run, create_middlewares(zabbixci.settings))
 
         elif action == "generate-icons":
             zabbixci.create_git()
@@ -503,11 +688,12 @@ async def run_zabbixci(action: str):
     except BaseZabbixCIError as e:
         logger.error(e)
         exit_code = 1
-    except Exception as e:
-        logger.exception("Unexpected error:", e)
+    except Exception:
+        logger.exception("Unexpected error:")
         exit_code = 129
     finally:
-        if zabbixci._zabbix:
+        # Not set for actions without Zabbix, or when an earlier step failed
+        if hasattr(zabbixci, "_zabbix"):
             await zabbixci._zabbix.zapi.logout()
             await zabbixci._zabbix.zapi.client_session.close()
 

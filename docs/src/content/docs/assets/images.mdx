@@ -1,0 +1,136 @@
+---
+title: Images and icon maps
+description: Synchronize icons, backgrounds and icon maps, and generate images in multiple sizes.
+---
+
+import { FileTree } from '@astrojs/starlight/components';
+
+Zabbix has two types of images, icons and backgrounds. Both are used in maps. Enable them
+separately:
+
+```yaml title="config.yaml"
+sync_icons: true
+sync_backgrounds: true
+```
+
+Images are stored as `.png` files in `images/icons` and `images/backgrounds`. The file name
+without the extension is the name of the image in Zabbix. An image with a `/` in its name is
+stored in a subdirectory, and the other way around.
+
+Images are matched by name. If you rename a file, the next `pull` creates a new image and
+deletes the old one. The `image_whitelist` and `image_blacklist` options apply to both types.
+
+:::note
+A new Zabbix server has almost 200 default icons. Use a
+[blacklist or whitelist](../../guides/filtering/) if you only want your own icons in Git.
+:::
+
+## Generate images in multiple sizes
+
+Zabbix does not scale icons in maps, so you usually need the same icon in several sizes.
+ZabbixCI can create these from one source image.
+
+Put the source files in `source-icons` or `source-backgrounds`:
+
+<FileTree>
+
+- images/
+  - source-icons/
+    - network/
+      - switch.svg
+  - source-backgrounds/
+    - world.png
+
+</FileTree>
+
+Then commit them and run:
+
+```bash
+zabbixci generate-icons --config config.yaml
+zabbixci generate-backgrounds --config config.yaml
+```
+
+This creates a `.png` file for each size, in the matching `icons` or `backgrounds`
+directory. The size is the width in pixels, the height follows the aspect ratio of the
+source. Subdirectories are kept:
+
+<FileTree>
+
+- images/
+  - icons/
+    - network/
+      - switch_(24).png
+      - switch_(48).png
+      - switch_(64).png
+      - switch_(128).png
+
+</FileTree>
+
+These commands only use the Git repository, so they do not need a connection to Zabbix. The source files are
+read from the `push_branch`, and the generated images are committed to the same branch. If nothing changed,
+there is no commit. Use `--dry-run -v` to see which images would be created.
+
+Import the images into Zabbix before you run a `push`. A `push` would delete them from Git, because they do
+not exist in Zabbix yet. If the `push_branch` differs from your `pull_branch`, merge it first. Then run:
+
+```bash
+zabbixci pull --config config.yaml --sync-icons --sync-backgrounds
+```
+
+| Option | Default |
+| --- | --- |
+| `icon_sizes` | `24,48,64,128` |
+| `background_sizes` | `480,720,1080` |
+
+Sources can be `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif` or `.bmp` files. We recommend `.svg`,
+because it stays sharp in every size. Generating images requires
+[ImageMagick](https://docs.wand-py.org/en/latest/guide/install.html), which is included in
+the container image.
+
+## Icon maps
+
+Icon maps select the icon of a host in a map, based on its inventory. They refer to
+icons, so you need to enable both:
+
+```yaml title="config.yaml"
+sync_icons: true
+sync_icon_maps: true
+```
+
+:::note
+If `sync_icons` is disabled, icon maps are not synchronized. ZabbixCI logs a warning, and leaves the icon maps
+in Git and Zabbix as they are.
+:::
+
+### File format
+
+Icons have a different ID on every Zabbix server. In Git, ZabbixCI uses their names instead,
+and looks up the ID during the import:
+
+```yaml title="icon-maps/Cloud_Naming.yaml"
+name: Cloud_Naming
+default_icon_name: Cloud_(24)
+mappings:
+- inventory_link: 1
+  expression: cloud
+  sortorder: 0
+  iconmap_name: Cloud_Naming
+  icon_name: Cloud_(48)
+```
+
+`inventory_link` is the number of the inventory field, see the
+[Zabbix API documentation](https://www.zabbix.com/documentation/current/en/manual/api/reference/host/object#host-inventory).
+
+### All icons must be in scope
+
+Every icon that is used by an icon map has to be synchronized as well. If an
+`image_whitelist` or `image_blacklist` leaves one out, the run stops:
+
+```text wrap
+[ERROR]: Icon 3 not found in images, unable to export icon map
+```
+
+Add the icon to your selection, or exclude the icon map with `icon_map_blacklist`.
+
+The same check applies to a dry run of a `pull`. If an icon map uses an icon that is not in
+Zabbix yet, the dry run fails, while the real `pull` first imports the icon and succeeds.

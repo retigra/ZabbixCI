@@ -1,0 +1,3 @@
+overrides:
+  # Newer versions need a Markdown processor that Starlight does not support yet
+  '@astrojs/mdx': ~8.1.0

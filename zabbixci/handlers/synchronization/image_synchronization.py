@@ -1,14 +1,8 @@
 import logging
 
-import regex
-
 from zabbixci.assets.image import Image
-from zabbixci.cache.cache import Cache
-from zabbixci.handlers.synchronization.imagemagick_synchronization import (
-    ImagemagickHandler,
-)
 from zabbixci.handlers.validation.image_validation import ImageValidationHandler
-from zabbixci.settings import Settings
+from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix.zabbix import Zabbix
 
 logger = logging.getLogger(__name__)
@@ -16,21 +10,22 @@ logger = logging.getLogger(__name__)
 
 class ImageHandler(ImageValidationHandler):
     """
-    Handler for importing images into Zabbix based on changed files. Includes validation steps based on settings.
+    Handler for importing images into Zabbix based on changed files. Includes validation steps based on self.settings.
 
     :param zabbix: Zabbix instance
     """
 
     _zabbix: Zabbix
 
-    def __init__(self, zabbix: Zabbix):
+    def __init__(self, zabbix: Zabbix, settings: ApplicationSettings):
+        super().__init__(settings)
         self._zabbix = zabbix
 
     def images_to_cache(self) -> list[Image]:
         """
         Export Zabbix images to the cache
         """
-        if not Settings.SYNC_ICONS and not Settings.SYNC_BACKGROUNDS:
+        if not self.settings.SYNC_ICONS and not self.settings.SYNC_BACKGROUNDS:
             return []
 
         search = (
@@ -46,7 +41,7 @@ class ImageHandler(ImageValidationHandler):
         image_objects = []
 
         for image in images:
-            image_object = Image.from_zabbix(image)
+            image_object = Image.from_zabbix(image, self.settings)
 
             if not self.object_validation(image_object):
                 continue
@@ -56,83 +51,9 @@ class ImageHandler(ImageValidationHandler):
 
         return image_objects
 
-    def _generate_images(self, source_type: str) -> list[str]:
-        """
-        Read icons from source dir and create different sizes for Zabbix.
-        """
-        if not Cache.exists(
-            f"{Settings.CACHE_PATH}/{Settings.IMAGE_PREFIX_PATH}/source-{source_type}"
-        ):
-            logger.info("No %s icons found", source_type)
-            return []
-
-        file_paths = Cache.get_files(
-            f"{Settings.CACHE_PATH}/{Settings.IMAGE_PREFIX_PATH}/source-{source_type}"
-        )
-
-        changed_files = []
-        full_cache_path = Cache.real_path(Settings.CACHE_PATH)
-
-        for path in file_paths:
-            # Skip non-image files
-            if not self.is_image(path):
-                logger.warning("Skipping non-image source file: %s", path)
-                continue
-
-            match_groups = regex.match(
-                rf"({full_cache_path}\/{Settings.IMAGE_PREFIX_PATH}\/source-{source_type}\/?.*)/(.+)\.(\w+)",
-                path,
-            )
-
-            if not match_groups:
-                logger.warning(
-                    "Could not extract destination and file name from: %s", path
-                )
-                continue
-
-            destination = match_groups.group(1).replace(
-                f"source-{source_type}", source_type
-            )
-            file_name = match_groups.group(2)
-            file_type = match_groups.group(3)
-
-            if not file_name:
-                logger.warning("Could not extract file name from: %s", path)
-                continue
-
-            Cache.makedirs(destination)
-
-            created_paths = ImagemagickHandler.create_sized(
-                path,
-                destination,
-                file_name,
-                file_type,
-                (
-                    Settings.get_icon_sizes()
-                    if source_type == "icons"
-                    else Settings.get_background_sizes()
-                ),
-            )
-
-            changed_files.extend(created_paths)
-
-        return changed_files
-
-    def generate_icons(self) -> list[str]:
-        """
-        Read icons from source dir and create different sizes for Zabbix.
-        """
-        return self._generate_images("icons")
-
-    def generate_backgrounds(self) -> list[str]:
-        """
-        Read icons from source dir and create different sizes for Zabbix.
-        """
-        return self._generate_images("backgrounds")
-
     def import_file_changes(
         self, changed_files: list[str], image_objects: list[Image]
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
         """
         Import images into Zabbix based on changed files.
         Changes are parsed and validated before importing.
@@ -140,18 +61,18 @@ class ImageHandler(ImageValidationHandler):
         :param changed_files: List of changed files
         :param image_objects: List of image objects from Zabbix, needed for choice between creation or update
 
-        :return: List of imported image UUIDs
+        :return: Tuple of imported image names and failed image names
         """
         images: list[Image] = []
 
-        if not Settings.SYNC_ICONS and not Settings.SYNC_BACKGROUNDS:
-            return []
+        if not self.settings.SYNC_ICONS and not self.settings.SYNC_BACKGROUNDS:
+            return ([], [])
 
         for file in changed_files:
             if not self.read_validation(file):
                 continue
 
-            image = Image.open(file)
+            image = Image.open(file, self.settings)
 
             if not self.object_validation(image):
                 continue
@@ -182,7 +103,7 @@ class ImageHandler(ImageValidationHandler):
 
         # Import the images
         for image in images:
-            if not Settings.DRY_RUN:
+            if not self.settings.DRY_RUN:
                 try:
                     __import_image(image)
                 except Exception as e:
@@ -193,14 +114,21 @@ class ImageHandler(ImageValidationHandler):
                     logger.debug("Error details: %s", e)
                     failed_images.append(image)
 
-        if len(failed_images):
+        failed_names: list[str] = []
+
+        if failed_images:
             for image in failed_images:
                 try:
                     __import_image(image)
                 except Exception as e:
                     logger.error("Error importing image %s: %s", image.name, e)
+                    failed_names.append(image.name)
 
-        return [t.name for t in images]
+        imported_names = [
+            image.name for image in images if image.name not in failed_names
+        ]
+
+        return (imported_names, failed_names)
 
     def delete_file_changes(
         self,
@@ -219,7 +147,7 @@ class ImageHandler(ImageValidationHandler):
         """
         deletion_queue: list[str] = []
 
-        if not Settings.SYNC_ICONS and not Settings.SYNC_BACKGROUNDS:
+        if not self.settings.SYNC_ICONS and not self.settings.SYNC_BACKGROUNDS:
             return []
 
         # Check if deleted files are images and if they are imported, if not add to deletion queue
@@ -227,7 +155,7 @@ class ImageHandler(ImageValidationHandler):
             if not self.read_validation(file):
                 continue
 
-            image = Image.open(file)
+            image = Image.open(file, self.settings)
 
             if not image:
                 logger.warning("Could not open to be deleted file: %s", file)
@@ -246,7 +174,7 @@ class ImageHandler(ImageValidationHandler):
             logger.info("Added %s to deletion queue", image.name)
 
         # Delete images in deletion queue
-        if len(deletion_queue):
+        if deletion_queue:
             image_ids = [
                 # Get image IDs from Zabbix
                 t.image_id
@@ -258,8 +186,7 @@ class ImageHandler(ImageValidationHandler):
 
             logger.info("Deleting %s images from Zabbix", len(image_ids))
 
-            if image_ids:
-                if not Settings.DRY_RUN:
-                    self._zabbix.delete_images(image_ids)
+            if image_ids and not self.settings.DRY_RUN:
+                self._zabbix.delete_images(image_ids)
 
         return deletion_queue

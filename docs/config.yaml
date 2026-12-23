@@ -3,7 +3,7 @@
 # To get more information about
 # using ZabbixCI, please visit:
 #
-# https://github.com/retigra/ZabbixCI
+# https://retigra.github.io/ZabbixCI/
 
 #### GENERAL CONFIGURATION ####
 
@@ -31,6 +31,24 @@ template_prefix_path: "templates"
 # Default: "images"
 image_prefix_path: "images"
 
+### Option: icon_map_prefix_path
+# The path in the Git repository used to store icon maps.
+# Mandatory: no
+# Default: "icon-maps"
+icon_map_prefix_path: "icon-maps"
+
+### Option: script_prefix_path
+# The path in the Git repository used to store scripts.
+# Mandatory: no
+# Default: "scripts"
+script_prefix_path: "scripts"
+
+### Option: global_macro_prefix_path
+# The path in the Git repository used to store global macros.
+# Mandatory: no
+# Default: "global-macros"
+global_macro_prefix_path: "global-macros"
+
 ### Option: template_whitelist
 # Comma separated list of template names
 # to synchronize explicitly.
@@ -46,6 +64,17 @@ template_whitelist: ""
 # Mandatory: no
 # Default: ""
 template_blacklist: ""
+
+### Option: linked_template_deletion
+# Allow deletion of templates that are still in use by one or more hosts.
+# A template is in use when it is linked to a host directly, or when it is linked to
+# another template that is (directly or indirectly) linked to a host.
+# Deleting a template that is in use unlinks it and clears all items, triggers, graphs
+# and discovery rules it provided from those hosts, including their history.
+# When disabled, such templates are skipped with a warning and left in Zabbix.
+# Mandatory: no
+# Default: false
+linked_template_deletion: false
 
 ### Option: cache_path
 # Local filesystem path
@@ -103,6 +132,49 @@ sync_icons: false
 # Default: false
 sync_backgrounds: false
 
+### Option: sync_icon_maps
+# Synchronize Zabbix icon maps.
+# Requires sync_icons, icon maps are not synchronized without it.
+# Mandatory: no
+# Default: false
+sync_icon_maps: false
+
+### Option: sync_scripts
+# Synchronize Zabbix global scripts.
+# Mandatory: no
+# Default: false
+sync_scripts: false
+
+### Option: script_without_usrgrp
+# Export all scripts with script_default_usrgrp instead of their own user group.
+# Mandatory: no
+# Default: false
+script_without_usrgrp: false
+
+### Option: script_default_usrgrp
+# User group for scripts whose user group does not exist in Zabbix.
+# Mandatory: no
+# Default: "Zabbix administrators"
+script_default_usrgrp: "Zabbix administrators"
+
+### Option: sync_global_macros
+# Synchronize Zabbix global macros.
+# Mandatory: no
+# Default: false
+sync_global_macros: false
+
+### Option: sync_secret_global_macros
+# Include secret global macros when synchronizing global macros.
+# Zabbix never returns secret values, so only the name, description
+# and type are exported. On import, existing values in Zabbix are
+# left untouched, new macros are created with an empty value.
+# A value added to the file in Git is imported, and removed from Git
+# again on the next push.
+# When disabled, secret global macros are ignored completely.
+# Mandatory: no
+# Default: false
+sync_secret_global_macros: false
+
 ### Option: image_whitelist
 # Comma separated list of image names
 # to synchronize explicitly.
@@ -118,6 +190,54 @@ image_whitelist: ""
 # Mandatory: no
 # Default: ""
 image_blacklist: ""
+
+### Option: icon_map_whitelist
+# Comma separated list of icon map names
+# to synchronize explicitly.
+# If set, all other icon maps will be ignored.
+# Mandatory: no
+# Default: ""
+icon_map_whitelist: ""
+
+### Option: icon_map_blacklist
+# Comma separated list of icon map names
+# to ignore during synchronization.
+# All other icon maps will be synced.
+# Mandatory: no
+# Default: ""
+icon_map_blacklist: ""
+
+### Option: script_whitelist
+# Comma separated list of script names, including the menu path,
+# to synchronize explicitly.
+# If set, all other scripts will be ignored.
+# Mandatory: no
+# Default: ""
+script_whitelist: ""
+
+### Option: script_blacklist
+# Comma separated list of script names, including the menu path,
+# to ignore during synchronization.
+# All other scripts will be synced.
+# Mandatory: no
+# Default: ""
+script_blacklist: ""
+
+### Option: global_macro_whitelist
+# Comma separated list of global macro names
+# to synchronize explicitly.
+# If set, all other global macros will be ignored.
+# Mandatory: no
+# Default: ""
+global_macro_whitelist: ""
+
+### Option: global_macro_blacklist
+# Comma separated list of global macro names
+# to ignore during synchronization.
+# All other global macros will be synced.
+# Mandatory: no
+# Default: ""
+global_macro_blacklist: ""
 
 ### Option: icon_sizes
 # Comma separated list of icon sizes to generate.
@@ -171,7 +291,7 @@ zabbix_token: ""
 # Remote Git repository to use for synchronization.
 # Mandatory: yes
 # Default: ""
-remote: "git@github.com/org/repo.git"
+remote: "git@github.com:org/repo.git"
 
 ### Option: pull_branch
 # Git branch used to pull for synchronization.
@@ -218,13 +338,13 @@ git_keypassphrase: null
 ### Option: git_author_name
 # Author name to use for Git commits.
 # Mandatory: no
-# Default: Zabbix CI
+# Default: ZabbixCI
 git_author_name: "ZabbixCI"
 
 ### Option: git_author_email
 # Author email to use for Git commits.
 # Mandatory: no
-# Default:
+# Default: zabbixci@localhost
 git_author_email: "zabbixci@localhost"
 
 ### Option: git_commit_message
@@ -274,8 +394,8 @@ ignore_template_version: false
 # This can be used to ignore self-signed certificates.
 # Do not use this in production!
 # Mandatory: no
-# Default: true
-insecure_ssl_verify: true
+# Default: false
+insecure_ssl_verify: false
 
 ### Option: ca_bundle
 # Custom CA bundle to use.
@@ -296,3 +416,80 @@ regex_matching: false
 # Mandatory: no
 # Default: false
 skip_version_check: false
+
+### Option: create_template_groups
+# Create template group tree if it does not exist.
+# Mandatory: no
+# Default: true
+create_template_groups: true
+
+### Option: create_rollback_branch
+# Create a rollback branch before pulling changes into Zabbix.
+# Pulling changes into Zabbix will delete any templates within the root_template_group that are not present in the Git repository. Creating a rollback branch allows to restore the previous state in case of accidental deletions.
+# Mandatory: no
+# Default: true
+create_rollback_branch: true
+
+### Option: push_rollback_branch
+# Push the rollback branch to the remote repository, otherwise the rollback branch is only created locally in the cache directory.
+# Mandatory: no
+# Default: false
+push_rollback_branch: false
+
+### Option: out_of_scope_linked_template_deletion
+# Allow deletion of templates that are linked to templates outside the ZabbixCI scope.
+# A template is outside the scope when it is not in the root_template_group,
+# or not on the template_whitelist. ZabbixCI cannot see such templates, so it cannot
+# check which hosts or other templates use them.
+# When disabled, a template that is linked to a template outside the scope, directly
+# or through other templates, is skipped with a warning and left in Zabbix.
+# When enabled, these templates are ignored: hosts using them are not counted
+# for linked_template_deletion.
+# Mandatory: no
+# Default: false
+out_of_scope_linked_template_deletion: false
+
+#### ZABBIX TRAPPER ####
+
+### Option: trapper
+# Report the outcome and logs of push and pull to Zabbix.
+# Requires Zabbix 7.0+ and a host linked to the template "ZabbixCI by Zabbix trapper".
+# Mandatory: no
+# Default: false
+trapper: false
+
+### Option: trapper_host
+# Technical name of the host in Zabbix that is linked to the template.
+# Mandatory: no
+# Default: ZabbixCI
+trapper_host: "ZabbixCI"
+
+### Option: trapper_log_level
+# Minimum level of the logs to report: DEBUG, INFO, WARNING or ERROR.
+# Independent of the verbose and debug options.
+# DEBUG includes the contents of all changed files.
+# Mandatory: no
+# Default: WARNING
+trapper_log_level: "WARNING"
+
+### Option: trapper_zabbix_url
+# URL of the Zabbix server to report to, requires its own credentials.
+# Mandatory: no
+# Default: the value of zabbix_url
+# trapper_zabbix_url: "https://monitoring.example.com"
+
+### Option: trapper_zabbix_token
+# API token for reporting.
+# Mandatory: no
+# Default: the credentials used for synchronization
+# trapper_zabbix_token: ""
+
+### Option: trapper_zabbix_user
+# User for reporting, when not using a token.
+# Mandatory: no
+# trapper_zabbix_user: ""
+
+### Option: trapper_zabbix_password
+# Password for reporting, when not using a token.
+# Mandatory: no
+# trapper_zabbix_password: ""

@@ -35,12 +35,17 @@ ZabbixCI provides the following features:
 - Only changed or new assets will be processed during Git push or Zabbix import
   actions
 - Removes deleted assets automatically (unless black- or whitelisting is used)
+- Protects templates that are still in use by hosts from deletion
+- Saves the current assets to a rollback branch before an import
 - Use dry-run to verify behavior without changes to Zabbix or Git
 - Build with parallelization in mind to speed up the process (can be scaled for
   your needs)
 - (Optional) Support for private CA servers to verify certificates
 - (Optional) Allow black-/whitelisting of assets (supports regexp)
 - (Optional) Use separate branches for push and pull transactions
+- (Optional) Sync Zabbix global macros
+- (Optional) Sync Zabbix scripts
+- (Optional) Monitor your runs with Zabbix 7.0+, using the included template
 
 ### Additional template features
 
@@ -66,28 +71,20 @@ installed using pip:
 pip install zabbixci
 ```
 
-Alternatively, you can use a container image to run ZabbixCI, see the available
-[container images](https://github.com/retigra/ZabbixCI/pkgs/container/zabbixci).
-See the
-[Containerized Deployment](https://github.com/retigra/ZabbixCI/blob/main/docs/Containerized.md)
-documentation for more information.
+Alternatively, use the
+[container image](https://github.com/retigra/ZabbixCI/pkgs/container/zabbixci), see
+[containers](https://retigra.github.io/ZabbixCI/guides/containers/).
 
-## Configuration
+## Documentation
 
-ZabbixCI requires parameters to be set as command line arguments, a yaml
-configuration or as environment variables. See the
-[example configuration file](https://github.com/retigra/ZabbixCI/tree/main/docs/config.yaml).
+The full documentation is available in the **[ZabbixCI wiki](https://retigra.github.io/ZabbixCI/)**:
 
-We recommend passing environment variables when using the container image. Feel
-free to use the method that best suits your workflow.
-
-## Usage
-
-We have a
-[quickstart tutorial](https://github.com/retigra/ZabbixCI/tree/main/docs/tutorials/quickstart.md)
-for first time users. Please see the
-[Docs](https://github.com/retigra/ZabbixCI/tree/main/docs/README.md) for
-extended details if needed.
+- [Getting started](https://retigra.github.io/ZabbixCI/getting-started/)
+- [How it works](https://retigra.github.io/ZabbixCI/how-it-works/)
+- [Configuration](https://retigra.github.io/ZabbixCI/reference/configuration/), with all options
+- [CI/CD pipelines](https://retigra.github.io/ZabbixCI/guides/ci-cd/)
+- [Monitoring](https://retigra.github.io/ZabbixCI/guides/monitoring/)
+- [Troubleshooting](https://retigra.github.io/ZabbixCI/troubleshooting/)
 
 # License
 
@@ -106,27 +103,8 @@ Contributions are welcome! Please take a look at the following guidelines:
 - The codebase uses [ruff](https://docs.astral.sh/ruff/) for formatting and
   linting. As well as [ty](https://docs.astral.sh/ty/) for type checking.
 
-## Running tests
-
-Unit tests run without any external services:
-
-```bash
-uv run pytest -m "not integration"
-```
-
-Integration tests run against a real Zabbix server and git remote. A disposable
-Zabbix stack (6.0, 7.0 or 7.4) and a seeded local git remote can be created with:
-
-```bash
-ZABBIX_VERSION=7.4 docker compose -f docker/test/docker-compose.yml up -d --wait
-uv run python docker/test/seed.py > .env.test
-set -a && . ./.env.test && set +a
-uv run pytest -m integration
-docker compose -f docker/test/docker-compose.yml down -v
-```
-
-Integration tests are skipped when `ZABBIX_URL`, `ZABBIX_TOKEN` and `REMOTE`
-are not set.
+See [development](https://retigra.github.io/ZabbixCI/development/) for how to
+set up the project and run the tests.
 
 ## Star History
 
