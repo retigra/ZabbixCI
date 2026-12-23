@@ -1,6 +1,7 @@
 import logging
 
 from zabbixci.assets.script import Script
+from zabbixci.handlers.synchronization.deletion import delete_assets
 from zabbixci.handlers.validation.script_validation import ScriptValidationHandler
 from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix.zabbix import Zabbix
@@ -107,15 +108,12 @@ class ScriptHandler(ScriptValidationHandler):
                     self.settings.SCRIPT_DEFAULT_USRGRP
                 )["usrgrpid"]
 
-            if script.unique_name in [t.unique_name for t in script_objects]:
+            if script.key in [t.key for t in script_objects]:
                 logger.info("Updating: %s", script.unique_name)
 
                 old_script = next(
                     filter(
-                        lambda dt: (
-                            dt.unique_name == script.unique_name
-                            and script.menu_path == dt.menu_path
-                        ),
+                        lambda dt: dt.key == script.key,
                         script_objects,
                     )
                 )
@@ -170,7 +168,7 @@ class ScriptHandler(ScriptValidationHandler):
         deleted_files: list[str],
         imported_script_names: list[str],
         script_objects: list[Script],
-    ):
+    ) -> tuple[list[str], list[str]]:
         """
         Delete scripts from Zabbix based on deleted files.
 
@@ -178,12 +176,13 @@ class ScriptHandler(ScriptValidationHandler):
         :param imported_script_names: List of imported script names
         :param script_objects: List of script objects from Zabbix, needed for deletion
 
-        :return: List of deleted script names
+        :return: Tuple of deleted script names and script names that Zabbix refused to delete
         """
         deletion_queue: list[str] = []
+        deletion_keys: list[tuple[str, str]] = []
 
         if not self.settings.SYNC_SCRIPTS:
-            return []
+            return ([], [])
 
         for file in deleted_files:
             if not self.read_validation(file):
@@ -205,19 +204,28 @@ class ScriptHandler(ScriptValidationHandler):
                 continue
 
             deletion_queue.append(script.unique_name)
+            deletion_keys.append(script.key)
             logger.info("Added %s to deletion queue", script.unique_name)
 
+        failed_names: list[str] = []
+
         if deletion_queue:
-            script_ids = [
-                t.scriptid
-                for t in list(
-                    filter(lambda dt: dt.unique_name in deletion_queue, script_objects)
-                )
-            ]
+            scripts = {
+                t.scriptid: t.unique_name
+                for t in script_objects
+                if t.key in deletion_keys
+            }
 
-            logger.info("Deleting %s script(s) from Zabbix", len(script_ids))
+            logger.info("Deleting %s script(s) from Zabbix", len(scripts))
 
-            if script_ids and not self.settings.DRY_RUN:
-                self._zabbix.delete_scripts(script_ids)
+            if not self.settings.DRY_RUN:
+                failed_names = [
+                    scripts[failed_id]
+                    for failed_id in delete_assets(
+                        self._zabbix.delete_scripts, scripts, "script"
+                    )
+                ]
 
-        return deletion_queue
+        deleted_names = [name for name in deletion_queue if name not in failed_names]
+
+        return (deleted_names, failed_names)

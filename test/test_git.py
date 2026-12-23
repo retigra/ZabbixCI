@@ -2,11 +2,13 @@ import os
 import subprocess
 import tempfile
 import unittest
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from pygit2 import IndexEntry, RemoteCallbacks, Signature, init_repository
 from pygit2.enums import FileMode, RepositoryState
 
+import zabbixci.zabbixci as zabbixci_module
 from zabbixci.cache.cache import Cache
 from zabbixci.exceptions import GitMergeConflictError
 from zabbixci.git.git import Git
@@ -125,7 +127,7 @@ class TestGitCacheReuse(unittest.IsolatedAsyncioTestCase):
             handler = patcher.start().return_value
             self.addCleanup(patcher.stop)
             handler.import_file_changes.return_value = ([], [])
-            handler.delete_file_changes.return_value = []
+            handler.delete_file_changes.return_value = ([], [])
 
             if name == "TemplateHandler":
                 handler.templates_to_cache = AsyncMock(return_value=[])
@@ -180,13 +182,25 @@ class TestGitCacheReuse(unittest.IsolatedAsyncioTestCase):
         self.commit_remote({"a": "remote\n"})
 
         # The conflict must survive any following run
-        for action in ["push", "push", "pull"]:
-            with self.subTest(action), self.assertRaises(GitMergeConflictError):
+        for action, dry_run in [
+            ("push", False),
+            ("push", False),
+            ("push", True),
+            ("pull", False),
+            ("pull", True),
+        ]:
+            self.settings.DRY_RUN = dry_run
+            with (
+                self.subTest(action, dry_run=dry_run),
+                self.assertRaises(GitMergeConflictError),
+            ):
                 await getattr(self.create_zabbixci(), action)()
 
             self.assertEqual(self.git.get_current_revision(), local_id)
             self.assertIn("<<<<<<<", self.read_cache("a"))
             self.assertIn("a", self.git.status())
+
+        self.settings.DRY_RUN = False
 
         # Resolve it like a user would
         self.write_cache("a", "resolved\n")
@@ -223,3 +237,135 @@ class TestGitCacheReuse(unittest.IsolatedAsyncioTestCase):
 
         self.assert_at_remote()
         self.assertEqual(self.read_cache("a"), "remote\n")
+
+    def export_script(self, zabbixci: ZabbixCI, error: Exception | None = None):
+        """
+        Let the Zabbix export change a file, delete a file and add a script
+        """
+
+        def script_to_cache():
+            self.write_cache("a", "zabbix\n")
+            if os.path.exists(f"{self.settings.CACHE_PATH}/b"):
+                os.remove(f"{self.settings.CACHE_PATH}/b")
+            os.makedirs(f"{self.settings.CACHE_PATH}/scripts", exist_ok=True)
+            self.write_cache("scripts/secret.yaml", "password\n")
+            if error:
+                raise error
+
+        handler = cast(MagicMock, zabbixci_module.ScriptHandler).return_value
+        handler.script_to_cache.side_effect = script_to_cache
+
+        template_handler = cast(MagicMock, zabbixci_module.TemplateHandler)
+        template_handler.return_value.read_validation.return_value = False
+        zabbixci._zabbix.zapi.url = "http://localhost"
+
+    async def assert_next_push_succeeds(self):
+        """
+        The next push has nothing to commit, also when the remote added the same file
+        """
+        self.assertEqual(self.git.status(), {})
+        self.commit_remote({"scripts/secret.yaml": "remote\n"})
+        self.assertFalse(await self.create_zabbixci().push())
+        self.assert_at_remote()
+
+    async def test_push_dry_run_cleans_cache(self):
+        self.settings.DRY_RUN = True
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci)
+
+        result = await zabbixci.push()
+
+        self.assertEqual(result.added, ["scripts/secret.yaml"])
+        self.assertEqual(result.modified, ["a"])
+        self.assertEqual(result.deleted, ["b"])
+
+        self.settings.DRY_RUN = False
+        await self.assert_next_push_succeeds()
+
+    async def test_push_failed_export_cleans_cache(self):
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci, RuntimeError("export failed"))
+
+        with self.assertRaisesRegex(RuntimeError, "export failed"):
+            await zabbixci.push()
+
+        await self.assert_next_push_succeeds()
+
+    async def test_push_failed_commit_cleans_cache(self):
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci)
+
+        # The files are already staged at this point
+        with (
+            patch.object(self.git, "commit", side_effect=RuntimeError("commit failed")),
+            self.assertRaisesRegex(RuntimeError, "commit failed"),
+        ):
+            await zabbixci.push()
+
+        await self.assert_next_push_succeeds()
+
+    async def test_pull_failed_export_cleans_cache(self):
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci, RuntimeError("export failed"))
+
+        with self.assertRaisesRegex(RuntimeError, "export failed"):
+            await zabbixci.pull()
+
+        await self.assert_next_push_succeeds()
+
+    async def test_pull_failed_import_cleans_cache(self):
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci)
+
+        handler = cast(MagicMock, zabbixci_module.ImageHandler).return_value
+        handler.delete_file_changes.side_effect = RuntimeError("image in use")
+
+        with self.assertRaisesRegex(RuntimeError, "image in use"):
+            await zabbixci.pull()
+
+        await self.assert_next_push_succeeds()
+
+    async def test_pull_failed_rollback_cleans_cache(self):
+        self.settings.CREATE_ROLLBACK_BRANCH = True
+        self.settings.PUSH_ROLLBACK_BRANCH = True
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci)
+
+        with (
+            patch.object(self.git, "force_push", side_effect=RuntimeError("rejected")),
+            self.assertRaisesRegex(RuntimeError, "rejected"),
+        ):
+            await zabbixci.pull()
+
+        await self.assert_next_push_succeeds()
+
+    async def test_failed_git_push_keeps_commit(self):
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci)
+
+        with (
+            patch.object(self.git, "push", side_effect=RuntimeError("push failed")),
+            self.assertRaisesRegex(RuntimeError, "push failed"),
+        ):
+            await zabbixci.push()
+
+        self.assertEqual(self.git.status(), {})
+        self.assertTrue(self.git.ahead_of_remote)
+
+        await self.create_zabbixci().push()
+        self.assert_at_remote()
+        self.assertEqual(self.read_cache("a"), "zabbix\n")
+
+    async def test_push_dry_run_empty_remote(self):
+        self.settings.REMOTE += ".empty"
+        self.settings.CACHE_PATH += "-empty"
+        Cache(self.settings.CACHE_PATH)
+        init_repository(self.settings.REMOTE, bare=True, initial_head="main")
+        self.git = self.open_cache()
+
+        self.settings.DRY_RUN = True
+        zabbixci = self.create_zabbixci()
+        self.export_script(zabbixci)
+
+        self.assertTrue(await zabbixci.push())
+        self.assertEqual(self.git.status(), {})

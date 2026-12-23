@@ -154,6 +154,17 @@ class ZabbixCI:
                 )
                 self._git.pull(self.settings.REMOTE, branch=self.settings.PULL_BRANCH)
 
+        try:
+            return await self._push_zabbix_state()
+        finally:
+            # Files that stay behind after a dry run or a failure would be committed
+            # by the next run
+            self._git.clean()
+
+    async def _push_zabbix_state(self) -> PushResult:
+        """
+        Export the Zabbix state to the prepared cache, commit and push the changes
+        """
         # Reflect current Zabbix state in the cache
         Cleanup.cleanup_cache(self.settings)
 
@@ -321,6 +332,17 @@ class ZabbixCI:
             ResetMode.HARD,
         )
 
+        try:
+            return await self._pull_git_state()
+        finally:
+            # Files that stay behind after a failure would be committed by the next
+            # push
+            self._git.clean()
+
+    async def _pull_git_state(self) -> PullResult:
+        """
+        Compare the Zabbix state with the prepared cache and import the differences
+        """
         current_revision = self._git.get_current_revision()
 
         # Reflect current Zabbix state in the cache
@@ -416,10 +438,10 @@ class ZabbixCI:
         result = PullResult(dry_run=self.settings.DRY_RUN)
 
         imported, failed = template_handler.import_file_changes(changed_files)
-        deleted = template_handler.delete_file_changes(
-            deleted_files, [*imported, *failed], template_objects
+        deleted, not_deleted = template_handler.delete_file_changes(
+            deleted_files, template_objects
         )
-        result.templates = AssetResult(imported, deleted, failed)
+        result.templates = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         imported, failed = image_handler.import_file_changes(
             changed_files, image_objects
@@ -433,33 +455,34 @@ class ZabbixCI:
         imported, failed = icon_map_handler.import_file_changes(
             changed_files, icon_map_objects, image_objects
         )
-        deleted = icon_map_handler.delete_file_changes(
+        deleted, not_deleted = icon_map_handler.delete_file_changes(
             deleted_files, [*imported, *failed], icon_map_objects
         )
-        result.icon_maps = AssetResult(imported, deleted, failed)
+        result.icon_maps = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         # Images can only be deleted after the icon maps that use them
-        result.images.deleted = image_handler.delete_file_changes(
+        result.images.deleted, not_deleted = image_handler.delete_file_changes(
             deleted_files,
             [*result.images.imported, *result.images.failed],
             image_objects,
         )
+        result.images.failed.extend(not_deleted)
 
         imported, failed = script_handler.import_file_changes(
             changed_files, script_objects
         )
-        deleted = script_handler.delete_file_changes(
+        deleted, not_deleted = script_handler.delete_file_changes(
             deleted_files, [*imported, *failed], script_objects
         )
-        result.scripts = AssetResult(imported, deleted, failed)
+        result.scripts = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         imported, failed = macro_handler.import_file_changes(
             changed_files, macro_objects
         )
-        deleted = macro_handler.delete_file_changes(
+        deleted, not_deleted = macro_handler.delete_file_changes(
             deleted_files, [*imported, *failed], macro_objects
         )
-        result.global_macros = AssetResult(imported, deleted, failed)
+        result.global_macros = AssetResult(imported, deleted, [*failed, *not_deleted])
 
         # Inform user about the changes
         if self.settings.DRY_RUN:
@@ -520,12 +543,10 @@ class ZabbixCI:
 
         if result.templates.failed:
             self.logger.error(
-                "Failed to import the following templates: %s",
+                "Failed to import or delete the following templates: %s",
                 ", ".join(result.templates.failed),
             )
 
-        # clean local changes
-        self._git.clean()
         return result
 
     def generate_images(self, image_type: str) -> bool:

@@ -24,8 +24,8 @@ next `push`.
 
 With `create_template_groups` enabled, which is the default, missing template groups are
 created before the import, including every parent group. For `Templates/Network/Cisco`,
-ZabbixCI creates `Templates`, `Templates/Network` and `Templates/Network/Cisco`. This
-requires a Super admin user.
+ZabbixCI creates `Templates`, `Templates/Network` and `Templates/Network/Cisco`. This also
+applies to groups of the template outside the root group. It requires a Super admin user.
 
 ## Linked templates
 
@@ -80,7 +80,8 @@ case in which a `push` writes to Zabbix.
 
 Templates are exported in parallel, in batches of `batch_size`. The default is 5. Use a
 higher number if your Zabbix frontend can handle it, or a lower number if exports time out.
-Exports that fail are tried again.
+Exports that fail because of a temporary problem, such as a timeout, are tried up to 5 times. If an
+export still fails, the run stops without changing Git or Zabbix.
 
 ## Import templates from elsewhere
 

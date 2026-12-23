@@ -2,6 +2,7 @@ import logging
 
 from zabbixci.assets.icon_map import IconMap
 from zabbixci.assets.image import Image
+from zabbixci.handlers.synchronization.deletion import delete_assets
 from zabbixci.handlers.validation.icon_map_validation import IconMapValidationHandler
 from zabbixci.settings import ApplicationSettings
 from zabbixci.zabbix.zabbix import Zabbix
@@ -146,7 +147,7 @@ class IconMapHandler(IconMapValidationHandler):
         deleted_files: list[str],
         imported_icon_map_names: list[str],
         icon_map_objects: list[IconMap],
-    ):
+    ) -> tuple[list[str], list[str]]:
         """
         Delete icon maps from Zabbix based on deleted files.
 
@@ -154,12 +155,12 @@ class IconMapHandler(IconMapValidationHandler):
         :param imported_icon_map_names: List of imported icon_map names
         :param icon_map_objects: List of icon_map objects from Zabbix, needed for deletion
 
-        :return: List of deleted image names
+        :return: Tuple of deleted icon map names and icon map names that Zabbix refused to delete
         """
         deletion_queue: list[str] = []
 
         if not self.settings.SYNC_ICON_MAPS:
-            return []
+            return ([], [])
 
         for file in deleted_files:
             if not self.read_validation(file):
@@ -183,17 +184,25 @@ class IconMapHandler(IconMapValidationHandler):
             deletion_queue.append(icon_map.name)
             logger.info("Added %s to deletion queue", icon_map.name)
 
+        failed_names: list[str] = []
+
         if deletion_queue:
-            icon_map_ids = [
-                t.icon_mapid
-                for t in list(
-                    filter(lambda dt: dt.name in deletion_queue, icon_map_objects)
-                )
-            ]
+            icon_maps = {
+                t.icon_mapid: t.name
+                for t in icon_map_objects
+                if t.name in deletion_queue
+            }
 
-            logger.info("Deleting %s icon map(s) from Zabbix", len(icon_map_ids))
+            logger.info("Deleting %s icon map(s) from Zabbix", len(icon_maps))
 
-            if icon_map_ids and not self.settings.DRY_RUN:
-                self._zabbix.delete_icon_maps(icon_map_ids)
+            if not self.settings.DRY_RUN:
+                failed_names = [
+                    icon_maps[failed_id]
+                    for failed_id in delete_assets(
+                        self._zabbix.delete_icon_maps, icon_maps, "icon map"
+                    )
+                ]
 
-        return deletion_queue
+        deleted_names = [name for name in deletion_queue if name not in failed_names]
+
+        return (deleted_names, failed_names)

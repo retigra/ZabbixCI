@@ -413,7 +413,7 @@ zabbix_export:
       - tag: component
         value: assets
     - uuid: 7e96e9d9c195410eb2e22bcd42a14b26
-      name: 'Pull: Templates failed to import'
+      name: 'Pull: Templates failed to import or delete'
       type: DEPENDENT
       key: zabbixci.templates.failed[pull]
       delay: '0'
@@ -464,7 +464,7 @@ zabbix_export:
       - tag: component
         value: assets
     - uuid: e6fd7fbc2d0b4759bef407e18643c8b2
-      name: 'Pull: Images failed to import'
+      name: 'Pull: Images failed to import or delete'
       type: DEPENDENT
       key: zabbixci.images.failed[pull]
       delay: '0'
@@ -515,7 +515,7 @@ zabbix_export:
       - tag: component
         value: assets
     - uuid: d3424e0338614b76bd8ac1e99de2ffb9
-      name: 'Pull: Icon maps failed to import'
+      name: 'Pull: Icon maps failed to import or delete'
       type: DEPENDENT
       key: zabbixci.icon_maps.failed[pull]
       delay: '0'
@@ -566,7 +566,7 @@ zabbix_export:
       - tag: component
         value: assets
     - uuid: ea9e4d2821354c7a8ed3ca361aa18eee
-      name: 'Pull: Scripts failed to import'
+      name: 'Pull: Scripts failed to import or delete'
       type: DEPENDENT
       key: zabbixci.scripts.failed[pull]
       delay: '0'
@@ -617,7 +617,7 @@ zabbix_export:
       - tag: component
         value: assets
     - uuid: e1c9b02375944d859946bac5b70b4acf
-      name: 'Pull: Global macros failed to import'
+      name: 'Pull: Global macros failed to import or delete'
       type: DEPENDENT
       key: zabbixci.global_macros.failed[pull]
       delay: '0'

@@ -10,6 +10,7 @@ Deletions are synchronized like any other change:
 
 Only assets in [scope](../../how-it-works/#scope) are deleted. A template that moved to
 another path or was renamed is recognized by its UUID, so it is updated and not deleted.
+This also applies if the template is in Git, but skipped or failed to import.
 
 ## Templates that are in use
 
@@ -80,6 +81,13 @@ of those items. Review the diff before you merge.
 
 Images, icon maps, scripts and global macros are deleted without a usage check. Zabbix
 itself can refuse a deletion, for example of an icon that is still used by an icon map.
+
+## Refused deletions
+
+When Zabbix refuses to delete an asset, ZabbixCI logs an error and continues with the other
+assets. The asset stays in Zabbix, and the run ends with
+[exit code](../../reference/cli/#exit-codes) `1`. The next `pull` tries again, so remove
+whatever still uses the asset first.
 
 ## Rollback branches
 
