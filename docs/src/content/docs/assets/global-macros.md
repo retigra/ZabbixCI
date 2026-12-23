@@ -3,11 +3,16 @@ title: Global macros
 description: Synchronize global macros and decide what to do with secrets.
 ---
 
-Enable the synchronization of global macros with `sync_global_macros`:
+Enable the synchronization of global macros with `sync_global_macros`, and list the macros to
+synchronize in `global_macro_whitelist`:
 
 ```yaml title="config.yaml"
 sync_global_macros: true
+global_macro_whitelist: "{$SNMP_COMMUNITY},{$SNMP_PORT}"
 ```
+
+The default whitelist matches no macros, so nothing is synchronized until you
+[change it](#select-macros).
 
 Every macro is stored in its own file, named after the macro:
 
@@ -65,7 +70,22 @@ regex_matching: true
 global_macro_whitelist: '\{\$SNMP_.*\}'
 ```
 
+By default, the whitelist only contains the example `{$ZABBIXCI_EXAMPLE}`. This protects the global
+macros that already exist in Zabbix, because a `pull` deletes macros in scope that are not in Git.
+Set an empty whitelist to synchronize all global macros:
+
+```yaml title="config.yaml"
+global_macro_whitelist: ""
+```
+
+:::caution
+Run a `push` before the first `pull`, or check the result with a dry run. Otherwise, the `pull`
+deletes all selected macros that are not in Git yet.
+:::
+
 ## Examples
+
+These examples use the `global_macro_whitelist` from the configuration file.
 
 Push only the global macros:
 

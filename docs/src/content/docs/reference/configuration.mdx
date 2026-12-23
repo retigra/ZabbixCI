@@ -83,7 +83,7 @@ The generated commit message contains the host name of `zabbix_url`. Set the env
 | `sync_backgrounds` | `false` | Synchronize [backgrounds](../../assets/images/) |
 | `sync_icon_maps` | `false` | Synchronize [icon maps](../../assets/images/#icon-maps), requires `sync_icons` |
 | `sync_scripts` | `false` | Synchronize [scripts](../../assets/scripts/) |
-| `sync_global_macros` | `false` | Synchronize [global macros](../../assets/global-macros/) |
+| `sync_global_macros` | `false` | Synchronize [global macros](../../assets/global-macros/), also set `global_macro_whitelist` |
 | `sync_secret_global_macros` | `false` | Include [secret macros](../../assets/global-macros/#secret-macros), without their values |
 | `root_template_group` | `Templates` | Only templates in this group, or in a group below it, are synchronized |
 
@@ -102,7 +102,7 @@ Comma separated lists of names, or one regular expression each. See
 | `icon_map_blacklist` | | Ignore these icon maps |
 | `script_whitelist` | | Only synchronize these scripts |
 | `script_blacklist` | | Ignore these scripts |
-| `global_macro_whitelist` | | Only synchronize these global macros |
+| `global_macro_whitelist` | `{$ZABBIXCI_EXAMPLE}` | Only synchronize these global macros. The default matches no macros |
 | `global_macro_blacklist` | | Ignore these global macros |
 | `regex_matching` | `false` | Use regular expressions in all lists above |
 
