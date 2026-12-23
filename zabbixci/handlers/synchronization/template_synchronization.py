@@ -30,12 +30,10 @@ class TemplateHandler(TemplateValidationHandler):
         self._zabbix = zabbix
 
         if self.settings.CREATE_TEMPLATE_GROUPS:
-            # Fetch existing template groups from Zabbix
+            # Fetch all groups, not only those in the root group. Every group of a template
+            # is created including its parents, which Zabbix does not create on import
             self._existing_template_groups = [
-                t["name"]
-                for t in self._zabbix.get_template_group(
-                    [self.settings.ROOT_TEMPLATE_GROUP]
-                )
+                t["name"] for t in self._zabbix.get_template_group()
             ]
 
     async def zabbix_export(self, templates: list[dict]):
