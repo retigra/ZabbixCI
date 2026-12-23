@@ -50,6 +50,7 @@ export default defineConfig({
             'guides/branches',
             'guides/containers',
             'guides/ci-cd',
+            'guides/monitoring',
             'guides/foreign-templates',
           ],
         },

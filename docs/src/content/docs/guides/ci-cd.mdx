@@ -113,6 +113,8 @@ zabbixci pull -v --dry-run --pull-branch "$BRANCH_NAME"
 
 - **Exit codes.** A job fails when an asset could not be imported. Skipped deletions are warnings and
   do not fail the job. See [exit codes](../../reference/cli/#exit-codes).
+- **Monitoring.** ZabbixCI can [report every run to Zabbix](../monitoring/), so you get a problem when a
+  job fails or did not run.
 - **Secrets.** ZabbixCI hides passwords and the remote URL in its settings output, but `-vvv` also logs
   API calls. Do not use it in public pipelines.
 - **Variable names.** ZabbixCI reads variables with general names such as `REMOTE`, `VENDOR` and

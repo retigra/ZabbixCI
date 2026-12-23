@@ -45,6 +45,7 @@ ZabbixCI provides the following features:
 - (Optional) Use separate branches for push and pull transactions
 - (Optional) Sync Zabbix global macros
 - (Optional) Sync Zabbix scripts
+- (Optional) Monitor your runs with Zabbix 7.0+, using the included template
 
 ### Additional template features
 
@@ -82,6 +83,7 @@ The full documentation is available in the **[ZabbixCI wiki](https://retigra.git
 - [How it works](https://retigra.github.io/ZabbixCI/how-it-works/)
 - [Configuration](https://retigra.github.io/ZabbixCI/reference/configuration/), with all options
 - [CI/CD pipelines](https://retigra.github.io/ZabbixCI/guides/ci-cd/)
+- [Monitoring](https://retigra.github.io/ZabbixCI/guides/monitoring/)
 - [Troubleshooting](https://retigra.github.io/ZabbixCI/troubleshooting/)
 
 # License

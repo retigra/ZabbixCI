@@ -12,6 +12,7 @@ Some features depend on the Zabbix version:
 | Template groups | Zabbix 6.2 | Host groups are used instead, `root_template_group` is the name of a host group |
 | `vendor` and `set_version` | Zabbix 6.4 | The options are ignored |
 | Script URLs and manual input | Zabbix 7.0 | These fields are not synchronized |
+| [Monitoring](../../guides/monitoring/) | Zabbix 7.0 | Runs are not reported, a warning is logged |
 
 ## Newer Zabbix versions
 
