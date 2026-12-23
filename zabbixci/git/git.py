@@ -10,7 +10,7 @@ from pygit2 import (
     Signature,
     clone_repository,
 )
-from pygit2.enums import CheckoutStrategy, MergeAnalysis, RepositoryState, ResetMode
+from pygit2.enums import MergeAnalysis, RepositoryState, ResetMode
 from pygit2.repository import Repository
 
 from zabbixci.cache.cache import Cache
@@ -244,10 +244,14 @@ class Git:
 
     def clean(self):
         """
-        Clean the repository from untracked files
+        Restore the repository to HEAD and remove all untracked files
         """
-        self._repository.checkout_head(strategy=CheckoutStrategy.FORCE)
-        self._repository.state_cleanup()
+        if self._repository.head_is_unborn:
+            # There is no commit to restore, only unstage the files
+            self._repository.index.clear()
+            self._repository.index.write()
+        else:
+            self.discard_changes()
 
         # Any remaining untracked files will be removed
         changes = self._repository.status()
