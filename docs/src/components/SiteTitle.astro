@@ -1,0 +1,42 @@
+---
+// The wordmark from the ZabbixCI logo: white on a red plate, followed by "CI" in gold
+import cog from '../assets/cog.svg';
+
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+---
+
+<a href={siteTitleHref} class="site-title" aria-label={siteTitle} translate="no">
+  <img src={cog.src} alt="" width="36" height="36" />
+  <span class="wordmark" aria-hidden="true"><span class="plate">ZABBIX</span><span class="ci">CI</span></span>
+</a>
+
+<style>
+  .site-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: var(--zci-font-display);
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+
+  .plate {
+    padding: 0.2em 0.3em;
+    background: var(--zci-red);
+    color: #fff;
+  }
+
+  .ci {
+    color: var(--zci-gold-text);
+  }
+</style>

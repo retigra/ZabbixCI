@@ -1,0 +1,177 @@
+---
+title: Configuration
+description: All ZabbixCI options, with their defaults and how to set them.
+tableOfContents:
+  maxHeadingLevel: 2
+---
+
+import { Code } from '@astrojs/starlight/components';
+import example from '../../../../config.yaml?raw';
+
+Every option can be set in three ways. This example sets the option `root_template_group`:
+
+| Method | Example |
+| --- | --- |
+| Configuration file | `root_template_group: Templates` |
+| Environment variable | `ROOT_TEMPLATE_GROUP=Templates` |
+| Command line argument | `--root-template-group Templates` |
+
+There is no default location for the configuration file, pass it with `--config`. An
+[example file](#example-file) is at the bottom of this page.
+
+## Order of precedence
+
+If an option is set in more than one place, the last one in this list is used:
+
+1. Default value
+2. Environment variable
+3. Configuration file
+4. Command line argument
+
+:::caution
+The configuration file overrides environment variables, also with an empty value. If you set
+`ZABBIX_TOKEN` in the environment, remove `zabbix_token` from the file.
+:::
+
+## Booleans
+
+| Method | True | False |
+| --- | --- | --- |
+| Configuration file | `true` | `false` |
+| Environment variable | `true` | Any other value, including `1` and `yes` |
+| Command line argument | `--dry-run` or `--dry-run=true` | `--dry-run=false` |
+
+On the command line, a value needs an `=`. `--dry-run false` does not work.
+
+Unknown options in the configuration file are ignored without a warning, so check the spelling if an option
+has no effect.
+
+## Zabbix
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `zabbix_url` | `http://localhost:8080` | URL of the Zabbix frontend |
+| `zabbix_token` | | API token, the preferred way to [authenticate](../../guides/authentication/#zabbix) |
+| `zabbix_user` | | User name, if you do not use a token |
+| `zabbix_password` | | Password, if you do not use a token |
+
+## Git
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `remote` | | **Required.** URL of the repository, over SSH or HTTPS |
+| `pull_branch` | `main` | Branch that is imported by `pull` |
+| `push_branch` | `main` | Branch that is written by `push`, created from `pull_branch` if it does not exist |
+| `git_username` | `git` | User name for HTTPS or SSH |
+| `git_password` | | Password or access token for HTTPS |
+| `git_pubkey` | | Path to the public SSH key |
+| `git_privkey` | | Path to the private SSH key |
+| `git_keypassphrase` | | Passphrase of the private SSH key |
+| `git_author_name` | `ZabbixCI` | Author name of commits |
+| `git_author_email` | `zabbixci@localhost` | Author email address of commits |
+| `git_commit_message` | Generated | Message of commits, also used for rollback branches. Short argument: `-m` |
+
+The generated commit message contains the host name of `zabbix_url`. Set the environment variable
+`ZABBIX_HOST` to show another name.
+
+## What to synchronize
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `sync_templates` | `true` | Synchronize [templates](../../assets/templates/) |
+| `sync_icons` | `false` | Synchronize [icons](../../assets/images/) |
+| `sync_backgrounds` | `false` | Synchronize [backgrounds](../../assets/images/) |
+| `sync_icon_maps` | `false` | Synchronize [icon maps](../../assets/images/#icon-maps), requires `sync_icons` |
+| `sync_scripts` | `false` | Synchronize [scripts](../../assets/scripts/) |
+| `sync_global_macros` | `false` | Synchronize [global macros](../../assets/global-macros/) |
+| `sync_secret_global_macros` | `false` | Include [secret macros](../../assets/global-macros/#secret-macros), without their values |
+| `root_template_group` | `Templates` | Only templates in this group, or in a group below it, are synchronized |
+
+## Filters
+
+Comma separated lists of names, or one regular expression each. See
+[select assets](../../guides/filtering/).
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `template_whitelist` | | Only synchronize these templates |
+| `template_blacklist` | | Ignore these templates |
+| `image_whitelist` | | Only synchronize these icons and backgrounds |
+| `image_blacklist` | | Ignore these icons and backgrounds |
+| `icon_map_whitelist` | | Only synchronize these icon maps |
+| `icon_map_blacklist` | | Ignore these icon maps |
+| `script_whitelist` | | Only synchronize these scripts |
+| `script_blacklist` | | Ignore these scripts |
+| `global_macro_whitelist` | | Only synchronize these global macros |
+| `global_macro_blacklist` | | Ignore these global macros |
+| `regex_matching` | `false` | Use regular expressions in all lists above |
+
+## Repository paths
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `template_prefix_path` | `templates` | Directory for templates |
+| `image_prefix_path` | `images` | Directory for icons and backgrounds |
+| `icon_map_prefix_path` | `icon-maps` | Directory for icon maps |
+| `script_prefix_path` | `scripts` | Directory for scripts |
+| `global_macro_prefix_path` | `global-macros` | Directory for global macros |
+| `cache_path` | `./cache` | Local directory for the [cache](../../how-it-works/#the-cache) |
+
+## Deletion and rollback
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `dry_run` | `false` | Show what would change, without changing Zabbix or the remote. Short argument: `-n` |
+| `linked_template_deletion` | `false` | Allow [deletion of templates](../../guides/deletion-and-rollback/#allow-deletion) that are used by hosts |
+| `out_of_scope_linked_template_deletion` | `false` | Allow deletion of templates that are linked to a template outside the scope |
+| `create_rollback_branch` | `true` | Save the current assets to a [rollback branch](../../guides/deletion-and-rollback/#rollback-branches) before a `pull` |
+| `push_rollback_branch` | `false` | Push rollback branches to the remote |
+
+## Templates
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `vendor` | | [Vendor name](../../assets/templates/#vendor-and-version) for changed templates that have none |
+| `set_version` | `false` | Set the version of changed templates to the current time |
+| `create_template_groups` | `true` | Create missing template groups, including parent groups |
+| `ignore_template_version` | `false` | Import templates that were made for another Zabbix version |
+| `batch_size` | `5` | Number of templates to export at the same time |
+
+## Scripts
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `script_without_usrgrp` | `false` | Export all scripts with the default user group instead of their own |
+| `script_default_usrgrp` | `Zabbix administrators` | [User group](../../assets/scripts/#user-groups) for scripts without a matching group |
+
+## Image generation
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `icon_sizes` | `24,48,64,128` | Widths in pixels for `generate-icons` |
+| `background_sizes` | `480,720,1080` | Widths in pixels for `generate-backgrounds` |
+
+## Connection and logging
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `ca_bundle` | | File with [extra certificate authorities](../../guides/authentication/#private-certificate-authority) |
+| `insecure_ssl_verify` | `false` | Turn off certificate and host key verification, only for testing |
+| `skip_version_check` | `false` | Connect to Zabbix versions that are [not supported yet](../compatibility/#newer-zabbix-versions) |
+| `verbose` | `false` | Log what ZabbixCI does. Argument: `-v` |
+| `debug` | `false` | Also log details and differences. Argument: `-vv` |
+| `debug_all` | `false` | Also log the libraries and API calls. Argument: `-vvv` |
+| `zabbix_kwargs` | | Extra arguments for the Zabbix library, [configuration file only](../../guides/authentication/#advanced-connection-settings) |
+| `git_kwargs` | | Extra arguments for cloning the repository, configuration file only |
+
+## Example file
+
+Only copy the options you need, because values in the file override environment variables. The file is also available
+[on GitHub](https://github.com/retigra/ZabbixCI/blob/main/docs/config.yaml).
+
+<details>
+<summary>Show the complete file</summary>
+
+<Code code={example} lang="yaml" title="config.yaml" />
+
+</details>

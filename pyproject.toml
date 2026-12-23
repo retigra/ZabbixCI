@@ -42,6 +42,7 @@ license-files = ["LICENSE.txt"]
 
 [project.urls]
 Homepage = "https://github.com/retigra/zabbixci"
+Documentation = "https://retigra.github.io/ZabbixCI/"
 Repository = "https://github.com/retigra/zabbixci"
 Issues = "https://github.com/retigra/zabbixci/issues"
 Changelog = "https://github.com/retigra/zabbixci/releases"

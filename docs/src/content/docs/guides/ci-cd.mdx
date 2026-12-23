@@ -1,0 +1,119 @@
+---
+title: CI/CD pipelines
+description: Run ZabbixCI on a schedule or after a merge with GitHub Actions or GitLab CI.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A complete setup has two jobs:
+
+- **Export**, on a schedule. It pushes changes from a development server to a branch.
+- **Deploy**, after a merge to `main`. It pulls the result into production.
+
+The runner needs network access to your Zabbix frontend. For an internal server, use a self-hosted
+runner.
+
+## Pipeline
+
+Store `ZABBIX_TOKEN` as a secret in your CI system. With GitLab, also store a
+[project access token](https://docs.gitlab.com/user/project/settings/project_access_tokens/) with the
+`write_repository` scope as `GIT_PASSWORD`.
+
+<Tabs syncKey="ci">
+  <TabItem label="GitHub Actions">
+    ```yaml title=".github/workflows/zabbix.yaml"
+    name: Zabbix
+
+    on:
+      schedule:
+        - cron: "0 3 * * *"
+      push:
+        branches: [main]
+
+    permissions:
+      contents: write
+
+    # Never run two jobs against Zabbix at the same time
+    concurrency: zabbix
+
+    env:
+      ZABBIX_TOKEN: ${{ secrets.ZABBIX_TOKEN }}
+      REMOTE: https://github.com/${{ github.repository }}.git
+      GIT_USERNAME: x-access-token
+      GIT_PASSWORD: ${{ github.token }}
+
+    jobs:
+      export:
+        if: github.event_name == 'schedule'
+        runs-on: ubuntu-latest
+        steps:
+          - run: pipx run zabbixci==0.4.0 push -v
+            env:
+              ZABBIX_URL: https://zabbix-dev.example.com
+              PUSH_BRANCH: develop
+
+      deploy:
+        if: github.event_name == 'push'
+        runs-on: ubuntu-latest
+        steps:
+          - run: pipx run zabbixci==0.4.0 pull -v
+            env:
+              ZABBIX_URL: https://zabbix.example.com
+              PUSH_ROLLBACK_BRANCH: "true"
+    ```
+  </TabItem>
+  <TabItem label="GitLab CI">
+    ```yaml title=".gitlab-ci.yml"
+    default:
+      image:
+        name: ghcr.io/retigra/zabbixci:0.4
+        entrypoint: [""]
+
+    variables:
+      REMOTE: $CI_PROJECT_URL.git
+      GIT_USERNAME: zabbixci
+      # GitLab does not have to check out the repository, ZabbixCI does that
+      GIT_STRATEGY: none
+
+    export:
+      # Never run two jobs against Zabbix at the same time
+      resource_group: zabbix
+      variables:
+        ZABBIX_URL: https://zabbix-dev.example.com
+        PUSH_BRANCH: develop
+      script:
+        - zabbixci push -v
+      rules:
+        - if: $CI_PIPELINE_SOURCE == "schedule"
+
+    deploy:
+      resource_group: zabbix
+      variables:
+        ZABBIX_URL: https://zabbix.example.com
+        PUSH_ROLLBACK_BRANCH: "true"
+      script:
+        - zabbixci pull -v
+      rules:
+        - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"
+    ```
+  </TabItem>
+</Tabs>
+
+## Check a pull request
+
+Add a job that runs a dry run of the branch in the pull request. The log then shows what the merge
+would change in production. Only do this for branches that you trust, because the job can use your
+Zabbix token.
+
+```bash
+zabbixci pull -v --dry-run --pull-branch "$BRANCH_NAME"
+```
+
+## Good to know
+
+- **Exit codes.** A job fails when an asset could not be imported. Skipped deletions are warnings and
+  do not fail the job. See [exit codes](../../reference/cli/#exit-codes).
+- **Secrets.** ZabbixCI hides passwords and the remote URL in its settings output, but `-vvv` also logs
+  API calls. Do not use it in public pipelines.
+- **Variable names.** ZabbixCI reads variables with general names such as `REMOTE`, `VENDOR` and
+  `DEBUG`. Check that your pipeline does not set them for another tool.
