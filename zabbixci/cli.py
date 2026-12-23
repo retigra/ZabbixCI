@@ -13,7 +13,9 @@ from zabbixci.cache.cache import Cache
 from zabbixci.cache.cleanup import Cleanup
 from zabbixci.exceptions import BaseZabbixCIError
 from zabbixci.logging import CustomFormatter, StatusCodeHandler
-from zabbixci.settings import ZabbixCISettings
+from zabbixci.middleware import Middleware, apply_middleware
+from zabbixci.results import RunResult
+from zabbixci.settings import ApplicationSettings, ZabbixCISettings
 from zabbixci.zabbixci import ZabbixCI
 
 logger = logging.getLogger(__name__)
@@ -569,11 +571,37 @@ def parse_cli(custom_args: list[str] | None = None):
         asyncio.run(run_zabbixci(zabbixci, args.action))
 
 
+def create_middlewares(settings: ApplicationSettings) -> list[Middleware]:
+    """
+    Create the middlewares that are enabled in the settings
+    """
+    middlewares: list[Middleware] = []
+
+    return middlewares
+
+
+async def synchronize(zabbixci: ZabbixCI, action: str) -> RunResult:
+    """
+    Run push or pull, including the setup of the connections
+    """
+    zabbixci.create_git()
+    await zabbixci.create_zabbix()
+
+    return await (zabbixci.push() if action == "push" else zabbixci.pull())
+
+
 async def run_zabbixci(zabbixci: ZabbixCI, action: str):
     status_handler = StatusCodeHandler()
     logging.getLogger().addHandler(status_handler)
 
     exit_code = 0
+
+    async def run() -> RunResult:
+        try:
+            return await synchronize(zabbixci, action)
+        finally:
+            # Errors in middleware do not affect the status of the run
+            logging.getLogger().removeHandler(status_handler)
 
     try:
         if action == "version":
@@ -594,15 +622,8 @@ async def run_zabbixci(zabbixci: ZabbixCI, action: str):
                 f"Python version {version_info.major}.{version_info.minor}.{version_info.micro}"
             )
 
-        elif action == "push":
-            zabbixci.create_git()
-            await zabbixci.create_zabbix()
-            await zabbixci.push()
-
-        elif action == "pull":
-            zabbixci.create_git()
-            await zabbixci.create_zabbix()
-            await zabbixci.pull()
+        elif action in ("push", "pull"):
+            await apply_middleware(action, run, create_middlewares(zabbixci.settings))
 
         elif action == "generate-icons":
             zabbixci.create_git()
