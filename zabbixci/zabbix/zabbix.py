@@ -16,6 +16,7 @@ class ZabbixConstants:
     MINIMAL_VERSION = 6.0
     VENDOR_SUPPORTED_VERSION = 6.4
     LEGACY_SCRIPT_API_VERSION_THRESHOLD = 7.0
+    HISTORY_PUSH_SUPPORTED_VERSION = 7.0
     TEMPLATE_GROUP_API_VERSION_THRESHOLD = 6.2
 
 
@@ -400,6 +401,15 @@ class Zabbix:
 
     def delete_global_macros(self, macro_ids: list[int]):
         return self._delete("usermacro.deleteglobal", macro_ids)
+
+    def push_history(self, values: list[dict]) -> dict:
+        """
+        Send values to trapper items, Zabbix 7.0+
+
+        :return: Response with a `data` entry per value, rejected values have an `error`
+        """
+        # zabbix_utils only types params as a dict, but the Zabbix API accepts arrays
+        return self.zapi.send_sync_request("history.push", values)["result"]  # ty: ignore[invalid-argument-type]
 
     def get_server_version(self):
         return self.zapi.send_sync_request("apiinfo.version", need_auth=False)["result"]

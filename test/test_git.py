@@ -88,9 +88,14 @@ class TestGitCacheReuse(unittest.IsolatedAsyncioTestCase):
         """
         Run the git command line in the cache, like a user would
         """
-        identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+        config = [
+            "user.name=test",
+            "user.email=test@example.com",
+            "commit.gpgsign=false",
+        ]
+        options = [option for value in config for option in ("-c", value)]
         subprocess.run(  # noqa: S603
-            ["git", *identity, *args],  # noqa: S607
+            ["git", *options, *args],  # noqa: S607
             cwd=self.settings.CACHE_PATH,
             check=True,
             capture_output=True,
@@ -119,12 +124,11 @@ class TestGitCacheReuse(unittest.IsolatedAsyncioTestCase):
             patcher = patch(f"zabbixci.zabbixci.{name}")
             handler = patcher.start().return_value
             self.addCleanup(patcher.stop)
-            handler.import_file_changes.return_value = []
+            handler.import_file_changes.return_value = ([], [])
             handler.delete_file_changes.return_value = []
 
             if name == "TemplateHandler":
                 handler.templates_to_cache = AsyncMock(return_value=[])
-                handler.import_file_changes.return_value = ([], [])
 
         self.settings.PULL_BRANCH = "main"
         self.settings.PUSH_BRANCH = "main"

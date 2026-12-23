@@ -13,7 +13,9 @@ from zabbixci.cache.cache import Cache
 from zabbixci.cache.cleanup import Cleanup
 from zabbixci.exceptions import BaseZabbixCIError
 from zabbixci.logging import CustomFormatter, StatusCodeHandler
-from zabbixci.settings import ZabbixCISettings
+from zabbixci.middleware import Middleware, TrapperMiddleware, apply_middleware
+from zabbixci.results import RunResult
+from zabbixci.settings import ApplicationSettings, ZabbixCISettings
 from zabbixci.zabbixci import ZabbixCI
 
 logger = logging.getLogger(__name__)
@@ -408,6 +410,42 @@ def read_args(args: list[str] | None = None):
         help="Git commit message",
     )
 
+    # Reporting
+    trapper_group = method_parser.add_argument_group("Zabbix trapper")
+    trapper_group.add_argument(
+        "--trapper",
+        help="Report the outcome and logs of push and pull to Zabbix trapper items, requires Zabbix 7.0+",
+        const=True,
+        default=None,
+        type=str2bool,
+        nargs="?",
+        explicit=True,
+    )
+    trapper_group.add_argument(
+        "--trapper-host",
+        help="Technical name of the Zabbix host linked to the ZabbixCI template, defaults to ZabbixCI",
+    )
+    trapper_group.add_argument(
+        "--trapper-log-level",
+        help="Minimum level of the logs to report (DEBUG, INFO, WARNING or ERROR), defaults to WARNING",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-url",
+        help="URL of the Zabbix server to report to, defaults to the synchronized Zabbix server",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-user",
+        help="Zabbix user for reporting",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-password",
+        help="Zabbix password for reporting",
+    )
+    trapper_group.add_argument(
+        "--trapper-zabbix-token",
+        help="Zabbix API token for reporting",
+    )
+
     zabbixci_advanced_group = method_parser.add_argument_group("ZabbixCI advanced")
 
     # ZabbixCI advanced
@@ -540,8 +578,7 @@ def parse_cli(custom_args: list[str] | None = None):
         handlers=[ch],
     )
 
-    zabbixci_logger = logging.getLogger("zabbixci")
-    zabbixci_logger.setLevel(
+    zabbixci_level = (
         logging.DEBUG
         if settings.DEBUG or settings.DEBUG_ALL
         else logging.INFO
@@ -549,11 +586,21 @@ def parse_cli(custom_args: list[str] | None = None):
         else logging.WARN
     )
 
+    zabbixci_logger = logging.getLogger("zabbixci")
+    zabbixci_logger.setLevel(zabbixci_level)
+
+    # Middleware can lower the level of the logger, keep that out of the console
+    ch.setLevel(zabbixci_level)
+
     settings_debug = {
         **settings.__dict__,
         "ZABBIX_PASSWORD": "********",
         "ZABBIX_TOKEN": "********",
         "REMOTE": "********",
+        "GIT_PASSWORD": "********",
+        "GIT_KEYPASSPHRASE": "********",
+        "TRAPPER_ZABBIX_PASSWORD": "********",
+        "TRAPPER_ZABBIX_TOKEN": "********",
     }
 
     logger.debug("Settings: %s", settings_debug)
@@ -567,11 +614,40 @@ def parse_cli(custom_args: list[str] | None = None):
         asyncio.run(run_zabbixci(zabbixci, args.action))
 
 
+def create_middlewares(settings: ApplicationSettings) -> list[Middleware]:
+    """
+    Create the middlewares that are enabled in the settings
+    """
+    middlewares: list[Middleware] = []
+
+    if settings.TRAPPER:
+        middlewares.append(TrapperMiddleware(settings))
+
+    return middlewares
+
+
+async def synchronize(zabbixci: ZabbixCI, action: str) -> RunResult:
+    """
+    Run push or pull, including the setup of the connections
+    """
+    zabbixci.create_git()
+    await zabbixci.create_zabbix()
+
+    return await (zabbixci.push() if action == "push" else zabbixci.pull())
+
+
 async def run_zabbixci(zabbixci: ZabbixCI, action: str):
     status_handler = StatusCodeHandler()
     logging.getLogger().addHandler(status_handler)
 
     exit_code = 0
+
+    async def run() -> RunResult:
+        try:
+            return await synchronize(zabbixci, action)
+        finally:
+            # Errors in middleware do not affect the status of the run
+            logging.getLogger().removeHandler(status_handler)
 
     try:
         if action == "version":
@@ -592,15 +668,8 @@ async def run_zabbixci(zabbixci: ZabbixCI, action: str):
                 f"Python version {version_info.major}.{version_info.minor}.{version_info.micro}"
             )
 
-        elif action == "push":
-            zabbixci.create_git()
-            await zabbixci.create_zabbix()
-            await zabbixci.push()
-
-        elif action == "pull":
-            zabbixci.create_git()
-            await zabbixci.create_zabbix()
-            await zabbixci.pull()
+        elif action in ("push", "pull"):
+            await apply_middleware(action, run, create_middlewares(zabbixci.settings))
 
         elif action == "generate-icons":
             zabbixci.create_git()

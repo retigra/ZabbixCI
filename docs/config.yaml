@@ -448,3 +448,48 @@ push_rollback_branch: false
 # Mandatory: no
 # Default: false
 out_of_scope_linked_template_deletion: false
+
+#### ZABBIX TRAPPER ####
+
+### Option: trapper
+# Report the outcome and logs of push and pull to Zabbix.
+# Requires Zabbix 7.0+ and a host linked to the template "ZabbixCI by Zabbix trapper".
+# Mandatory: no
+# Default: false
+trapper: false
+
+### Option: trapper_host
+# Technical name of the host in Zabbix that is linked to the template.
+# Mandatory: no
+# Default: ZabbixCI
+trapper_host: "ZabbixCI"
+
+### Option: trapper_log_level
+# Minimum level of the logs to report: DEBUG, INFO, WARNING or ERROR.
+# Independent of the verbose and debug options.
+# DEBUG includes the contents of all changed files.
+# Mandatory: no
+# Default: WARNING
+trapper_log_level: "WARNING"
+
+### Option: trapper_zabbix_url
+# URL of the Zabbix server to report to, requires its own credentials.
+# Mandatory: no
+# Default: the value of zabbix_url
+# trapper_zabbix_url: "https://monitoring.example.com"
+
+### Option: trapper_zabbix_token
+# API token for reporting.
+# Mandatory: no
+# Default: the credentials used for synchronization
+# trapper_zabbix_token: ""
+
+### Option: trapper_zabbix_user
+# User for reporting, when not using a token.
+# Mandatory: no
+# trapper_zabbix_user: ""
+
+### Option: trapper_zabbix_password
+# Password for reporting, when not using a token.
+# Mandatory: no
+# trapper_zabbix_password: ""

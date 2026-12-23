@@ -164,6 +164,20 @@ Comma separated lists of names, or one regular expression each. See
 | `zabbix_kwargs` | | Extra arguments for the Zabbix library, [configuration file only](../../guides/authentication/#advanced-connection-settings) |
 | `git_kwargs` | | Extra arguments for cloning the repository, configuration file only |
 
+## Monitoring
+
+Report runs to Zabbix 7.0 or newer, see [monitor ZabbixCI](../../guides/monitoring/).
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `trapper` | `false` | Report the outcome and logs of every `push` and `pull` |
+| `trapper_host` | `ZabbixCI` | Technical name of the host that receives the reports |
+| `trapper_log_level` | `WARNING` | Lowest level of the [logs](../../guides/monitoring/#logs) to report: `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `trapper_zabbix_url` | `zabbix_url` | URL of [another Zabbix server](../../guides/monitoring/#use-another-zabbix-server) to report to, requires its own credentials |
+| `trapper_zabbix_token` | | API token for reporting, if it is not the same as for synchronization |
+| `trapper_zabbix_user` | | User name for reporting, if you do not use a token |
+| `trapper_zabbix_password` | | Password for reporting, if you do not use a token |
+
 ## Example file
 
 Only copy the options you need, because values in the file override environment variables. The file is also available

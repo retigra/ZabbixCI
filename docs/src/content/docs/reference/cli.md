@@ -90,4 +90,5 @@ to turn them off. Other values of `NO_COLOR` have no effect.
 | `130` | Interrupted by the user |
 
 Warnings do not change the exit code. An error in one asset does not always stop the run, so with exit code `1`
-other assets can still be synchronized. Check the log to see what failed.
+other assets can still be synchronized. Check the log to see what failed, or [monitor your runs](../../guides/monitoring/)
+with Zabbix.

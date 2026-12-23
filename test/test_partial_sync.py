@@ -83,7 +83,7 @@ class TestPartialSync(unittest.TestCase):
         self.assertTrue(path.exists(file))
 
         self.assertEqual(handler.icon_map_to_cache([]), [])
-        self.assertEqual(handler.import_file_changes([file], [], []), [])
+        self.assertEqual(handler.import_file_changes([file], [], []), ([], []))
         self.assertEqual(handler.delete_file_changes([file], [], []), [])
         self.assertEqual(zabbix.mock_calls, [])
 

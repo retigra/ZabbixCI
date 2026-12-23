@@ -20,11 +20,6 @@ There is no prebuilt version of pygit2 for your platform. Install the
 No credentials were found. If you set `ZABBIX_TOKEN` as an environment variable, check that your configuration file
 does not contain an empty `zabbix_token`. The file [overrides the environment](../reference/configuration/#order-of-precedence).
 
-### Token cannot be used with username and password
-
-`ZABBIX_TOKEN` and `ZABBIX_USER` or `ZABBIX_PASSWORD` are all set as environment variables. Remove the user name and
-password.
-
 ### invalid or unknown remote ssh hostkey
 
 The Git server is not in `~/.ssh/known_hosts`. See [Git over SSH](../guides/authentication/#git-over-ssh). In a container,
@@ -112,6 +107,21 @@ An icon map uses an icon that is not synchronized. See
 
 ImageMagick is not installed. Follow the
 [Wand installation guide](https://docs.wand-py.org/en/latest/guide/install.html), or use the container image.
+
+## Monitoring
+
+These warnings are about [reporting runs to Zabbix](../guides/monitoring/). They do not affect the synchronization.
+
+### No permissions to referred object or it does not exist
+
+- Check that `trapper_host` is the technical name of a host that is linked to the template.
+- Check that the Zabbix user has read permissions on this host.
+- Wait a minute if you just created the host.
+
+### Client IP or connection source address is not in item's allowed hosts list
+
+The macro `{$ZABBIXCI.ALLOWED_HOSTS}` is empty or misses an address. See
+[restrict who can send values](../guides/monitoring/#restrict-who-can-send-values).
 
 ## Still stuck?
 

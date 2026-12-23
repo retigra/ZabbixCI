@@ -53,7 +53,7 @@ class ImageHandler(ImageValidationHandler):
 
     def import_file_changes(
         self, changed_files: list[str], image_objects: list[Image]
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
         """
         Import images into Zabbix based on changed files.
         Changes are parsed and validated before importing.
@@ -61,12 +61,12 @@ class ImageHandler(ImageValidationHandler):
         :param changed_files: List of changed files
         :param image_objects: List of image objects from Zabbix, needed for choice between creation or update
 
-        :return: List of imported image UUIDs
+        :return: Tuple of imported image names and failed image names
         """
         images: list[Image] = []
 
         if not self.settings.SYNC_ICONS and not self.settings.SYNC_BACKGROUNDS:
-            return []
+            return ([], [])
 
         for file in changed_files:
             if not self.read_validation(file):
@@ -114,14 +114,21 @@ class ImageHandler(ImageValidationHandler):
                     logger.debug("Error details: %s", e)
                     failed_images.append(image)
 
+        failed_names: list[str] = []
+
         if failed_images:
             for image in failed_images:
                 try:
                     __import_image(image)
                 except Exception as e:
                     logger.error("Error importing image %s: %s", image.name, e)
+                    failed_names.append(image.name)
 
-        return [t.name for t in images]
+        imported_names = [
+            image.name for image in images if image.name not in failed_names
+        ]
+
+        return (imported_names, failed_names)
 
     def delete_file_changes(
         self,

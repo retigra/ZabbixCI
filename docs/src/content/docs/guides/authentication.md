@@ -16,11 +16,6 @@ zabbix_token: your_zabbix_api_token
 A user name and password also work, with `zabbix_user` and `zabbix_password`. If a token is
 set as well, the token is used.
 
-:::note
-Do not set `ZABBIX_TOKEN` together with `ZABBIX_USER` or `ZABBIX_PASSWORD` as *environment
-variables*. The run then fails with `Token cannot be used with username and password`.
-:::
-
 ### Permissions
 
 We recommend a dedicated user with the Super admin role. Zabbix requires this role to change

@@ -2,6 +2,10 @@ class BaseZabbixCIError(Exception):
     pass
 
 
+class ConfigurationError(BaseZabbixCIError):
+    pass
+
+
 class GitError(BaseZabbixCIError):
     pass
 

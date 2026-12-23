@@ -1,0 +1,739 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: d9ededebd590485b8e0f9561fb91de42
+    template: ZabbixCI by Zabbix trapper
+    name: ZabbixCI by Zabbix trapper
+    description: "Monitor ZabbixCI runs, reported by ZabbixCI itself when the TRAPPER setting is enabled.\n\nhttps://github.com/retigra/ZabbixCI"
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 7cc9ff92b1de479da6f8b7a1e50a06a2
+      name: Log
+      type: TRAP
+      key: zabbixci.log
+      delay: '0'
+      history: 31d
+      value_type: LOG
+      trends: '0'
+      description: Logs of ZabbixCI, the minimum level is set by the TRAPPER_LOG_LEVEL setting.
+      allowed_hosts: '{$ZABBIXCI.ALLOWED_HOSTS}'
+      tags:
+      - tag: component
+        value: log
+    - uuid: 89e043b9a5ac43d1bb97563544b0de07
+      name: 'Pull: Raw result'
+      type: TRAP
+      key: zabbixci.run[pull]
+      delay: '0'
+      history: 7d
+      value_type: TEXT
+      trends: '0'
+      description: Result of a ZabbixCI pull as JSON.
+      allowed_hosts: '{$ZABBIXCI.ALLOWED_HOSTS}'
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: raw
+    - uuid: 77dd34db61044fc79361c24bb4d03296
+      name: 'Pull: Status'
+      type: DEPENDENT
+      key: zabbixci.run.status[pull]
+      delay: '0'
+      valuemap:
+        name: ZabbixCI run status
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: run
+      triggers:
+      - uuid: cbc9febdf6e84871b43158e69b2804b2
+        expression: last(/ZabbixCI by Zabbix trapper/zabbixci.run.status[pull])=2
+        name: 'ZabbixCI: Pull failed'
+        priority: HIGH
+        description: The pull was aborted, see the error and log items.
+        tags:
+        - tag: action
+          value: pull
+        - tag: scope
+          value: availability
+      - uuid: 138c8623424848ea852b15868369eccd
+        expression: last(/ZabbixCI by Zabbix trapper/zabbixci.run.status[pull])=1
+        name: 'ZabbixCI: Pull completed with errors'
+        priority: AVERAGE
+        description: The pull was completed, but some assets could not be synchronized. See the log item.
+        tags:
+        - tag: action
+          value: pull
+        - tag: scope
+          value: availability
+      - uuid: 335c01ec603740e9be8073717b5917b0
+        expression: nodata(/ZabbixCI by Zabbix trapper/zabbixci.run.status[pull],{$ZABBIXCI.PULL.NODATA})=1
+        name: 'ZabbixCI: No pull reported in {$ZABBIXCI.PULL.NODATA}'
+        priority: AVERAGE
+        description: Enable this trigger when the pull runs on a schedule.
+        status: DISABLED
+        tags:
+        - tag: action
+          value: pull
+        - tag: scope
+          value: availability
+    - uuid: 1c01469e6abd4a4a8abfe3ec25f03c28
+      name: 'Pull: Error'
+      type: DEPENDENT
+      key: zabbixci.run.error[pull]
+      delay: '0'
+      value_type: CHAR
+      trends: '0'
+      description: Reason of a failed run, empty otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.error
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: run
+    - uuid: 2e017a8098644cae833f4b446f22fea4
+      name: 'Pull: Duration'
+      type: DEPENDENT
+      key: zabbixci.run.duration[pull]
+      delay: '0'
+      value_type: FLOAT
+      units: s
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.duration
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: run
+    - uuid: 39064f6355604f32b7f515f659fc8357
+      name: 'Pull: Logged errors'
+      type: DEPENDENT
+      key: zabbixci.run.errors[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.errors
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: run
+    - uuid: cee28e91f1614682970790f3e7454c10
+      name: 'Pull: Logged warnings'
+      type: DEPENDENT
+      key: zabbixci.run.warnings[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.warnings
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: run
+    - uuid: ec541254bd8b4709bcf5fe2cfcfdf96d
+      name: 'Pull: Changes made'
+      type: DEPENDENT
+      key: zabbixci.run.changed[pull]
+      delay: '0'
+      valuemap:
+        name: ZabbixCI changes
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.changed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: run
+    - uuid: f9af46934b91476882c08040469f8550
+      name: 'Pull: ZabbixCI version'
+      type: DEPENDENT
+      key: zabbixci.run.version[pull]
+      delay: '0'
+      value_type: CHAR
+      trends: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.version
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: run
+    - uuid: 8ea0513c8d3d4fe895802834f4977533
+      name: 'Push: Raw result'
+      type: TRAP
+      key: zabbixci.run[push]
+      delay: '0'
+      history: 7d
+      value_type: TEXT
+      trends: '0'
+      description: Result of a ZabbixCI push as JSON.
+      allowed_hosts: '{$ZABBIXCI.ALLOWED_HOSTS}'
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: raw
+    - uuid: 046193dc93ae4203a09d9ffcce8c7649
+      name: 'Push: Status'
+      type: DEPENDENT
+      key: zabbixci.run.status[push]
+      delay: '0'
+      valuemap:
+        name: ZabbixCI run status
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: run
+      triggers:
+      - uuid: 38e84f5efd744e71af12589a7a6a8d26
+        expression: last(/ZabbixCI by Zabbix trapper/zabbixci.run.status[push])=2
+        name: 'ZabbixCI: Push failed'
+        priority: HIGH
+        description: The push was aborted, see the error and log items.
+        tags:
+        - tag: action
+          value: push
+        - tag: scope
+          value: availability
+      - uuid: 9c3d23e52212444f8530779814826b70
+        expression: last(/ZabbixCI by Zabbix trapper/zabbixci.run.status[push])=1
+        name: 'ZabbixCI: Push completed with errors'
+        priority: AVERAGE
+        description: The push was completed, but some assets could not be synchronized. See the log item.
+        tags:
+        - tag: action
+          value: push
+        - tag: scope
+          value: availability
+      - uuid: 6d1c2390459a485f910305770294dfa7
+        expression: nodata(/ZabbixCI by Zabbix trapper/zabbixci.run.status[push],{$ZABBIXCI.PUSH.NODATA})=1
+        name: 'ZabbixCI: No push reported in {$ZABBIXCI.PUSH.NODATA}'
+        priority: AVERAGE
+        description: Enable this trigger when the push runs on a schedule.
+        status: DISABLED
+        tags:
+        - tag: action
+          value: push
+        - tag: scope
+          value: availability
+    - uuid: e7a99804ee754b65b76e1dc146042229
+      name: 'Push: Error'
+      type: DEPENDENT
+      key: zabbixci.run.error[push]
+      delay: '0'
+      value_type: CHAR
+      trends: '0'
+      description: Reason of a failed run, empty otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.error
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: run
+    - uuid: a853fb82b00e49d99f7db245c0839385
+      name: 'Push: Duration'
+      type: DEPENDENT
+      key: zabbixci.run.duration[push]
+      delay: '0'
+      value_type: FLOAT
+      units: s
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.duration
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: run
+    - uuid: 08713859f15643f8aa16d2f987338662
+      name: 'Push: Logged errors'
+      type: DEPENDENT
+      key: zabbixci.run.errors[push]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.errors
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: run
+    - uuid: ed0ac170966a4b8282227672d39e3d3b
+      name: 'Push: Logged warnings'
+      type: DEPENDENT
+      key: zabbixci.run.warnings[push]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.warnings
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: run
+    - uuid: 6483f78adb694b77a6cdf79fc1bd4958
+      name: 'Push: Changes made'
+      type: DEPENDENT
+      key: zabbixci.run.changed[push]
+      delay: '0'
+      valuemap:
+        name: ZabbixCI changes
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.changed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: run
+    - uuid: 7b45042b2273467ea8c9306b0fe1bc3d
+      name: 'Push: ZabbixCI version'
+      type: DEPENDENT
+      key: zabbixci.run.version[push]
+      delay: '0'
+      value_type: CHAR
+      trends: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.version
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: run
+    - uuid: c624d650846d450f9c1b47ba7f0c0a37
+      name: 'Pull: Templates imported'
+      type: DEPENDENT
+      key: zabbixci.templates.imported[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.templates.imported
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: 2179f37bcf0541b78261b650b9dc9026
+      name: 'Pull: Templates deleted'
+      type: DEPENDENT
+      key: zabbixci.templates.deleted[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.templates.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: 7e96e9d9c195410eb2e22bcd42a14b26
+      name: 'Pull: Templates failed to import'
+      type: DEPENDENT
+      key: zabbixci.templates.failed[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.templates.failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: cd4ae40251cb4885b3ebf8add01c9358
+      name: 'Pull: Images imported'
+      type: DEPENDENT
+      key: zabbixci.images.imported[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.images.imported
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: ef00682c9b3b4ad58921fea59019cfcd
+      name: 'Pull: Images deleted'
+      type: DEPENDENT
+      key: zabbixci.images.deleted[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.images.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: e6fd7fbc2d0b4759bef407e18643c8b2
+      name: 'Pull: Images failed to import'
+      type: DEPENDENT
+      key: zabbixci.images.failed[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.images.failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: 02cad54617594210892ac65350b59569
+      name: 'Pull: Icon maps imported'
+      type: DEPENDENT
+      key: zabbixci.icon_maps.imported[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.icon_maps.imported
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: 5be87b1ff5c74a929bc45b4c0f2c2285
+      name: 'Pull: Icon maps deleted'
+      type: DEPENDENT
+      key: zabbixci.icon_maps.deleted[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.icon_maps.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: d3424e0338614b76bd8ac1e99de2ffb9
+      name: 'Pull: Icon maps failed to import'
+      type: DEPENDENT
+      key: zabbixci.icon_maps.failed[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.icon_maps.failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: cd2d4a68d8474136b4ee4498e47431e7
+      name: 'Pull: Scripts imported'
+      type: DEPENDENT
+      key: zabbixci.scripts.imported[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.scripts.imported
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: 92e4713e1876487586022c1f27331043
+      name: 'Pull: Scripts deleted'
+      type: DEPENDENT
+      key: zabbixci.scripts.deleted[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.scripts.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: ea9e4d2821354c7a8ed3ca361aa18eee
+      name: 'Pull: Scripts failed to import'
+      type: DEPENDENT
+      key: zabbixci.scripts.failed[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.scripts.failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: 355cb81ad1f1462c9bf0e85a2dd10228
+      name: 'Pull: Global macros imported'
+      type: DEPENDENT
+      key: zabbixci.global_macros.imported[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.global_macros.imported
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: 947d275beeda4a14ab7fcb7bd003cbc2
+      name: 'Pull: Global macros deleted'
+      type: DEPENDENT
+      key: zabbixci.global_macros.deleted[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.global_macros.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: e1c9b02375944d859946bac5b70b4acf
+      name: 'Pull: Global macros failed to import'
+      type: DEPENDENT
+      key: zabbixci.global_macros.failed[pull]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.global_macros.failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[pull]
+      tags:
+      - tag: action
+        value: pull
+      - tag: component
+        value: assets
+    - uuid: d1ce271991624ae48f8e036169fab887
+      name: 'Push: Files added'
+      type: DEPENDENT
+      key: zabbixci.files.added[push]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.files.added
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: assets
+    - uuid: 1562c6a83fef4f2c9ceff1fd645b0e3b
+      name: 'Push: Files modified'
+      type: DEPENDENT
+      key: zabbixci.files.modified[push]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.files.modified
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: assets
+    - uuid: 79d2c6e558f94f088680b56e1b51abdb
+      name: 'Push: Files deleted'
+      type: DEPENDENT
+      key: zabbixci.files.deleted[push]
+      delay: '0'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.files.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: zabbixci.run[push]
+      tags:
+      - tag: action
+        value: push
+      - tag: component
+        value: assets
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: zabbixci
+    macros:
+    - macro: '{$ZABBIXCI.ALLOWED_HOSTS}'
+      value: 0.0.0.0/0,::/0
+      description: Addresses that can send values. To restrict this, use the address of ZabbixCI (or its reverse proxy) as seen by the Zabbix frontend, Zabbix 7.0 also requires the address of the frontend. Zabbix 8.0 rejects all values when this is empty.
+    - macro: '{$ZABBIXCI.PULL.NODATA}'
+      value: 25h
+      description: Maximum time between pulls, the trigger is disabled by default.
+    - macro: '{$ZABBIXCI.PUSH.NODATA}'
+      value: 25h
+      description: Maximum time between pushes, the trigger is disabled by default.
+    valuemaps:
+    - uuid: ab0a3cc47ddc42e991ad38dbc8c9d237
+      name: ZabbixCI changes
+      mappings:
+      - value: '0'
+        newvalue: No
+      - value: '1'
+        newvalue: Yes
+    - uuid: e03a112a56054cf1a0cd1f0b6a534bfb
+      name: ZabbixCI run status
+      mappings:
+      - value: '0'
+        newvalue: Success
+      - value: '1'
+        newvalue: Completed with errors
+      - value: '2'
+        newvalue: Failed
+  triggers:
+  - uuid: 71c27dc012ca4910b568e85e70e588e1
+    expression: last(/ZabbixCI by Zabbix trapper/zabbixci.run.warnings[pull])>0 and last(/ZabbixCI by Zabbix trapper/zabbixci.run.status[pull])=0
+    name: 'ZabbixCI: Pull completed with warnings'
+    priority: WARNING
+    description: The pull logged warnings, for example about skipped assets. See the log item.
+    tags:
+    - tag: action
+      value: pull
+    - tag: scope
+      value: notice
+  - uuid: 0d045be0ff4845e6a2edbd4e35015a12
+    expression: last(/ZabbixCI by Zabbix trapper/zabbixci.run.warnings[push])>0 and last(/ZabbixCI by Zabbix trapper/zabbixci.run.status[push])=0
+    name: 'ZabbixCI: Push completed with warnings'
+    priority: WARNING
+    description: The push logged warnings, for example about skipped assets. See the log item.
+    tags:
+    - tag: action
+      value: push
+    - tag: scope
+      value: notice

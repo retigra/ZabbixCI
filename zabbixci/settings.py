@@ -73,6 +73,13 @@ class ApplicationSettings:
     PUSH_ROLLBACK_BRANCH: bool
     LINKED_TEMPLATE_DELETION: bool
     OUT_OF_SCOPE_LINKED_TEMPLATE_DELETION: bool
+    TRAPPER: bool
+    TRAPPER_HOST: str
+    TRAPPER_LOG_LEVEL: str
+    TRAPPER_ZABBIX_URL: str | None
+    TRAPPER_ZABBIX_USER: str | None
+    TRAPPER_ZABBIX_PASSWORD: str | None
+    TRAPPER_ZABBIX_TOKEN: str | None
 
     def __init__(self) -> None:
         # defaults moved from class-level assignments
@@ -139,6 +146,13 @@ class ApplicationSettings:
         self.PUSH_ROLLBACK_BRANCH = False
         self.LINKED_TEMPLATE_DELETION = False
         self.OUT_OF_SCOPE_LINKED_TEMPLATE_DELETION = False
+        self.TRAPPER = False
+        self.TRAPPER_HOST = "ZabbixCI"
+        self.TRAPPER_LOG_LEVEL = "WARNING"
+        self.TRAPPER_ZABBIX_URL = None
+        self.TRAPPER_ZABBIX_USER = None
+        self.TRAPPER_ZABBIX_PASSWORD = None
+        self.TRAPPER_ZABBIX_TOKEN = None
 
     def get_template_whitelist(self):
         return self.TEMPLATE_WHITELIST.split(",") if self.TEMPLATE_WHITELIST else []

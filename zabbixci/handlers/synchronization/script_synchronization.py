@@ -60,19 +60,19 @@ class ScriptHandler(ScriptValidationHandler):
         self,
         changed_files: list[str],
         script_objects: list[Script],
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
         """
         Import scripts into Zabbix based on changed files.
 
         :param changed_files: List of changed files
         :param script_objects: List of script objects from Zabbix, needed for choice between creation or update
 
-        :return: List of imported script names
+        :return: Tuple of imported script names and failed script names
         """
         scripts: list[Script] = []
 
         if not self.settings.SYNC_SCRIPTS:
-            return []
+            return ([], [])
 
         for file in changed_files:
             if not self.read_validation(file):
@@ -145,6 +145,8 @@ class ScriptHandler(ScriptValidationHandler):
                     logger.debug("Error details: %s", e)
                     failed_scripts.append(script)
 
+        failed_names: list[str] = []
+
         if failed_scripts:
             for script in failed_scripts:
                 try:
@@ -153,8 +155,15 @@ class ScriptHandler(ScriptValidationHandler):
                     logger.exception(
                         "Error importing script %s: %s", script.unique_name, e
                     )
+                    failed_names.append(script.unique_name)
 
-        return [t.unique_name for t in scripts]
+        imported_names = [
+            script.unique_name
+            for script in scripts
+            if script.unique_name not in failed_names
+        ]
+
+        return (imported_names, failed_names)
 
     def delete_file_changes(
         self,
